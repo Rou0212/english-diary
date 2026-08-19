@@ -122,6 +122,23 @@
     font-size: 15px; font-weight: 700; color: var(--text-main);
     margin: 26px 0 10px; display:flex; align-items:center; gap:6px;
   }
+
+  /* DAILY TASK CARD */
+  .daily-card {
+    background: var(--bg-card); border-radius: var(--radius-lg);
+    padding: 18px 18px 16px; box-shadow: var(--shadow); border: 1px solid var(--border);
+  }
+  .daily-card.done { background: var(--green-soft); border-color: #cfe8dc; }
+  .daily-card-top { display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px; }
+  .daily-streak-badge {
+    background: var(--accent-soft2); color: var(--accent-dark); font-size: 12px; font-weight:700;
+    padding: 4px 10px; border-radius: 999px; white-space:nowrap;
+  }
+  .daily-sentence-en { font-size: 17px; font-weight: 700; line-height: 1.5; color: var(--text-main); }
+  .daily-sentence-zh { font-size: 13px; color: var(--text-sub); margin-top: 6px; }
+  .daily-card-actions { display:flex; gap:10px; margin-top: 14px; }
+  .daily-card-actions .speak-btn, .daily-card-actions .mic-btn { width: 38px; height: 38px; font-size: 16px; }
+  .daily-done-note { margin-top: 12px; color: var(--green); font-weight:700; font-size: 14px; display:flex; align-items:center; gap:6px; }
   .recent-card {
     background: var(--bg-card); border-radius: var(--radius-md);
     padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow);
@@ -348,6 +365,9 @@
       </div>
     </div>
 
+    <div class="section-title">📅 每日一句跟讀任務</div>
+    <div id="dailyTaskCard"></div>
+
     <div class="section-title">📝 最近的日記</div>
     <div id="homeRecent"></div>
   </div>
@@ -417,6 +437,16 @@
         <div class="label">已學單字</div>
       </div>
     </div>
+    <div class="stat-row">
+      <div class="stat-card">
+        <div class="num" id="statDailyStreak">0</div>
+        <div class="label">📅 每日跟讀連續天數</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="statDailyTotal">0</div>
+        <div class="label">跟讀累積天數</div>
+      </div>
+    </div>
 
     <div class="section-title">📊 常犯文法類型</div>
     <div id="grammarStatsArea"></div>
@@ -456,6 +486,134 @@ function saveEntries(entries) {
 }
 function uid() {
   return 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+}
+
+/* =========================================================
+   每日一句跟讀任務 — 資料與邏輯
+   ========================================================= */
+const DAILY_TASK_KEY = 'englishDiary_dailyTaskLog_v1'; // { "2026-08-19": true, ... }
+
+const DAILY_SENTENCES = [
+  { en: "I'm really looking forward to the weekend.", zh: "我真的很期待週末。" },
+  { en: "Could you say that again, please?", zh: "可以請你再說一次嗎？" },
+  { en: "I had a pretty good day today.", zh: "我今天過得還不錯。" },
+  { en: "Let's grab a coffee sometime this week.", zh: "這禮拜找時間一起喝杯咖啡吧。" },
+  { en: "I'm still getting used to my new job.", zh: "我還在適應我的新工作。" },
+  { en: "It's been raining on and off all day.", zh: "今天一整天斷斷續續在下雨。" },
+  { en: "I need to finish this by tomorrow morning.", zh: "我明天早上前得完成這件事。" },
+  { en: "Sorry I'm late, traffic was terrible.", zh: "抱歉遲到了，路上塞車塞得很嚴重。" },
+  { en: "I can't believe how fast this year went by.", zh: "真不敢相信今年過得這麼快。" },
+  { en: "Do you have any plans for tonight?", zh: "你今晚有什麼計畫嗎？" },
+  { en: "I'm trying to eat healthier these days.", zh: "我最近在努力吃得健康一點。" },
+  { en: "That meeting could have been an email.", zh: "那個會議其實用一封信就能解決了。" },
+  { en: "I finally got around to cleaning my room.", zh: "我終於抽空把房間打掃乾淨了。" },
+  { en: "It took me a while to fall asleep last night.", zh: "我昨晚花了好一段時間才睡著。" },
+  { en: "I'm not a morning person at all.", zh: "我完全不是那種早起的人。" },
+  { en: "This song always puts me in a good mood.", zh: "這首歌總是能讓我心情變好。" },
+  { en: "I should really start saving more money.", zh: "我真的應該開始多存點錢了。" },
+  { en: "He always knows how to make people laugh.", zh: "他總是知道怎麼逗大家笑。" },
+  { en: "I've been meaning to call you back all week.", zh: "我這禮拜一直想回你電話卻沒空。" },
+  { en: "Let me know if you need any help with that.", zh: "如果你需要幫忙的話跟我說一聲。" },
+  { en: "I'm not sure what I want for dinner tonight.", zh: "我還不確定今晚晚餐想吃什麼。" },
+  { en: "It's finally starting to feel like summer.", zh: "終於開始有夏天的感覺了。" },
+  { en: "I really appreciate you taking the time to explain this.", zh: "很感謝你花時間解釋這件事。" },
+  { en: "I've got a lot on my plate this week.", zh: "我這禮拜手上事情很多。" },
+  { en: "Let's just play it by ear.", zh: "我們就隨機應變吧。" },
+  { en: "I was up all night studying for the exam.", zh: "我為了考試熬夜念了一整晚。" },
+  { en: "It's the little things that make a big difference.", zh: "是那些小事造就了大不同。" },
+  { en: "I'll keep that in mind, thanks for the advice.", zh: "我會記在心上的，謝謝你的建議。" },
+  { en: "We should catch up sometime soon.", zh: "我們應該找時間好好聊聊。" },
+  { en: "I'm on my way, be there in ten minutes.", zh: "我正在路上，十分鐘後到。" }
+];
+
+function loadDailyTaskLog() {
+  try {
+    const raw = localStorage.getItem(DAILY_TASK_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+}
+function saveDailyTaskLog(log) {
+  localStorage.setItem(DAILY_TASK_KEY, JSON.stringify(log));
+}
+function markDailyTaskDone(dateKey) {
+  const log = loadDailyTaskLog();
+  if (!log[dateKey]) {
+    log[dateKey] = true;
+    saveDailyTaskLog(log);
+  }
+}
+function getTodaySentence() {
+  const daysSinceEpoch = Math.floor(Date.now() / 86400000);
+  const idx = ((daysSinceEpoch % DAILY_SENTENCES.length) + DAILY_SENTENCES.length) % DAILY_SENTENCES.length;
+  return DAILY_SENTENCES[idx];
+}
+function calcDailyTaskStreak(log) {
+  const doneDates = new Set(Object.keys(log).filter(k => log[k]));
+  if (doneDates.size === 0) return 0;
+  let streak = 0;
+  let checkDate = new Date();
+  if (!doneDates.has(todayStr())) {
+    checkDate.setDate(checkDate.getDate() - 1);
+  }
+  while (true) {
+    const key = checkDate.getFullYear() + '-' + String(checkDate.getMonth() + 1).padStart(2, '0') + '-' + String(checkDate.getDate()).padStart(2, '0');
+    if (doneDates.has(key)) {
+      streak++;
+      checkDate.setDate(checkDate.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+function renderDailyTaskCard() {
+  const container = document.getElementById('dailyTaskCard');
+  if (!container) return;
+  const sentence = getTodaySentence();
+  const log = loadDailyTaskLog();
+  const key = todayStr();
+  const doneToday = Boolean(log[key]);
+  const streak = calcDailyTaskStreak(log);
+
+  container.innerHTML = `
+    <div class="daily-card ${doneToday ? 'done' : ''}">
+      <div class="daily-card-top">
+        <span style="font-size:13px;color:var(--text-sub);">今天的練習句</span>
+        <span class="daily-streak-badge">🔥 已連續 ${streak} 天</span>
+      </div>
+      <div class="daily-sentence-en">${escapeHtml(sentence.en)}</div>
+      <div class="daily-sentence-zh">${escapeHtml(sentence.zh)}</div>
+      <div class="daily-card-actions">
+        <button class="speak-btn" title="朗讀">🔊</button>
+        <button class="mic-btn" title="錄音跟讀">🎤</button>
+      </div>
+      <div class="practice-panel"></div>
+      ${doneToday ? `<div class="daily-done-note">✅ 今天的跟讀任務已完成，明天再來挑戰新句子！</div>` : ''}
+    </div>
+  `;
+
+  const speakBtn = container.querySelector('.speak-btn');
+  const micBtn = container.querySelector('.mic-btn');
+  const panel = container.querySelector('.practice-panel');
+
+  speakBtn.addEventListener('click', () => speak(sentence.en));
+  attachPracticeUI(container, sentence.en, micBtn, panel, () => {
+    markDailyTaskDone(key);
+    // 重新渲染以更新連續天數徽章與完成狀態（練習結果面板保留在畫面上，稍後淡出更新即可，這裡直接局部更新徽章文字）
+    const badge = container.querySelector('.daily-streak-badge');
+    const card = container.querySelector('.daily-card');
+    if (badge) badge.textContent = `🔥 已連續 ${calcDailyTaskStreak(loadDailyTaskLog())} 天`;
+    if (card && !card.classList.contains('done')) card.classList.add('done');
+    if (card && !container.querySelector('.daily-done-note')) {
+      const note = document.createElement('div');
+      note.className = 'daily-done-note';
+      note.innerHTML = '✅ 今天的跟讀任務已完成，明天再來挑戰新句子！';
+      card.appendChild(note);
+    }
+  });
 }
 
 /* =========================================================
@@ -727,14 +885,14 @@ function computeWordDiff(targetWords, saidWords) {
    ========================================================= */
 let activeRecognitionSession = null; // 同時間只允許一個錄音在進行
 
-function attachPracticeUI(card, sentence, micBtn, panel) {
+function attachPracticeUI(card, sentence, micBtn, panel, onComplete) {
   micBtn.addEventListener('click', () => {
     if (micBtn.classList.contains('recording')) {
       // 使用者主動停止
       if (activeRecognitionSession) activeRecognitionSession.stop();
       return;
     }
-    startPractice(sentence, micBtn, panel);
+    startPractice(sentence, micBtn, panel, onComplete);
   });
 }
 
@@ -744,7 +902,7 @@ function stopAllRecording() {
   }
 }
 
-function startPractice(sentence, micBtn, panel) {
+function startPractice(sentence, micBtn, panel, onComplete) {
   if (!PronunciationAdapter.browser.isSupported()) {
     panel.classList.add('show');
     panel.innerHTML = `<div class="practice-unsupported">🎤 這個瀏覽器不支援語音辨識，建議使用電腦版 Chrome 或 Edge 開啟本網站來使用朗讀練習。</div>`;
@@ -768,7 +926,7 @@ function startPractice(sentence, micBtn, panel) {
   recognition.onresult = (event) => {
     finished = true;
     const said = event.results[0][0].transcript;
-    renderPracticeResult(panel, sentence, said, micBtn);
+    renderPracticeResult(panel, sentence, said, micBtn, onComplete);
   };
 
   recognition.onerror = (event) => {
@@ -797,7 +955,7 @@ function startPractice(sentence, micBtn, panel) {
   }
 }
 
-function renderPracticeResult(panel, targetSentence, saidText, micBtn) {
+function renderPracticeResult(panel, targetSentence, saidText, micBtn, onComplete) {
   const targetWords = tokenizeSentence(targetSentence);
   const saidWords = tokenizeSentence(saidText);
   const ops = computeWordDiff(targetWords, saidWords);
@@ -844,9 +1002,11 @@ function renderPracticeResult(panel, targetSentence, saidText, micBtn) {
   const retryBtn = panel.querySelector('.practice-retry-btn');
   const listenBtn = panel.querySelector('.practice-listen-btn');
   if (retryBtn) {
-    retryBtn.addEventListener('click', () => startPractice(targetSentence, micBtn, panel));
+    retryBtn.addEventListener('click', () => startPractice(targetSentence, micBtn, panel, onComplete));
   }
   if (listenBtn) listenBtn.addEventListener('click', () => speak(targetSentence));
+
+  if (onComplete) onComplete(matchRate, saidText);
 }
 
 /* =========================================================
@@ -912,6 +1072,8 @@ function renderHome() {
   document.getElementById('homeStreak').textContent = calcStreak(entries);
   document.getElementById('homeTotal').textContent = entries.length;
   document.getElementById('homeWords').textContent = calcLearnedWords(entries).length;
+
+  renderDailyTaskCard();
 
   const recentBox = document.getElementById('homeRecent');
   recentBox.innerHTML = '';
@@ -1289,6 +1451,10 @@ function renderStats() {
   document.getElementById('statTotal').textContent = entries.length;
   document.getElementById('statChecked').textContent = checkedCount;
   document.getElementById('statWordsTotal').textContent = words.length;
+
+  const dailyLog = loadDailyTaskLog();
+  document.getElementById('statDailyStreak').textContent = calcDailyTaskStreak(dailyLog);
+  document.getElementById('statDailyTotal').textContent = Object.values(dailyLog).filter(Boolean).length;
 
   const gArea = document.getElementById('grammarStatsArea');
   gArea.innerHTML = '';
