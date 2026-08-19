@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>英語日記本 | Write it. Hear it. Speak it.</title>
+<style>
+  :root{
+    --bg: #FFF8F0;
+    --bg-card: #FFFFFF;
+    --accent: #E8865A;
+    --accent-dark: #C96A40;
+    --accent-soft: #FCE3D3;
+    --accent-soft2: #FFEFE2;
+    --text-main: #3B2E28;
+    --text-sub: #8A776C;
+    --border: #F0DFD0;
+    --green: #6FA98B;
+    --green-soft: #E4F2EB;
+    --blue: #6B93C7;
+    --blue-soft: #E7EEF8;
+    --danger: #D96C5F;
+    --radius-lg: 22px;
+    --radius-md: 16px;
+    --radius-sm: 10px;
+    --shadow: 0 4px 16px rgba(200, 140, 100, 0.12);
+    font-size: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    height: 100%;
+  }
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    position: relative;
+    padding-bottom: 84px;
+    background: var(--bg);
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(255,248,240,0.92);
+    backdrop-filter: blur(6px);
+    padding: 16px 20px 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar h1 { font-size: 18px; margin: 0; font-weight: 700; }
+  .topbar .back-btn {
+    background: none; border: none; font-size: 20px; color: var(--accent-dark);
+    cursor: pointer; padding: 4px 8px; margin-left: -8px;
+  }
+  .view { padding: 20px; display: none; animation: fadein .25s ease; }
+  .view.active { display: block; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px);} to {opacity:1; transform: translateY(0);} }
+
+  /* HOME */
+  .hero {
+    text-align: center;
+    padding: 36px 12px 20px;
+  }
+  .hero .logo {
+    font-size: 46px; margin-bottom: 6px;
+  }
+  .hero h1 {
+    font-size: 26px; margin: 4px 0 6px; font-weight: 800; color: var(--text-main);
+  }
+  .hero p.subtitle {
+    color: var(--accent-dark); font-size: 15px; font-weight: 500; margin: 0 0 4px;
+    letter-spacing: .3px;
+  }
+  .hero p.desc {
+    color: var(--text-sub); font-size: 14px; margin-top: 10px; line-height: 1.6;
+  }
+  .btn-primary {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 16px 28px;
+    border-radius: 999px;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    width: 100%;
+    margin-top: 18px;
+    transition: transform .1s ease, background .15s ease;
+  }
+  .btn-primary:active { transform: scale(0.97); background: var(--accent-dark); }
+  .btn-secondary {
+    display: inline-block;
+    background: var(--bg-card);
+    color: var(--accent-dark);
+    border: 1.5px solid var(--accent-soft);
+    padding: 13px 20px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 10px;
+  }
+  .stat-row {
+    display: flex; gap: 10px; margin-top: 26px;
+  }
+  .stat-card {
+    flex: 1; background: var(--bg-card); border-radius: var(--radius-md);
+    padding: 14px 10px; text-align: center; box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+  }
+  .stat-card .num { font-size: 22px; font-weight: 800; color: var(--accent-dark); }
+  .stat-card .label { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+
+  .section-title {
+    font-size: 15px; font-weight: 700; color: var(--text-main);
+    margin: 26px 0 10px; display:flex; align-items:center; gap:6px;
+  }
+  .recent-card {
+    background: var(--bg-card); border-radius: var(--radius-md);
+    padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow);
+    border: 1px solid var(--border); cursor: pointer;
+  }
+  .recent-card .row1 { display:flex; justify-content: space-between; align-items:center; }
+  .recent-card .date { font-size: 12px; color: var(--text-sub); }
+  .recent-card .mood { font-size: 18px; }
+  .recent-card .title { font-weight: 700; margin-top: 4px; font-size: 15px; }
+  .recent-card .snippet { color: var(--text-sub); font-size: 13px; margin-top: 3px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty-hint {
+    text-align:center; color: var(--text-sub); font-size: 13px; padding: 20px 10px;
+    background: var(--accent-soft2); border-radius: var(--radius-md);
+  }
+
+  /* EDITOR */
+  label.field-label {
+    font-size: 13px; font-weight: 700; color: var(--text-sub); margin: 16px 0 6px; display:block;
+  }
+  input[type=date], input[type=text], textarea {
+    width: 100%; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+    padding: 12px 14px; font-size: 15px; font-family: inherit; background: var(--bg-card);
+    color: var(--text-main);
+  }
+  textarea { min-height: 160px; resize: vertical; line-height: 1.6; }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .mood-picker { display:flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+  .mood-opt {
+    flex: 1; min-width: 52px; text-align:center; padding: 10px 6px; border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border); cursor:pointer; background: var(--bg-card); font-size: 22px;
+  }
+  .mood-opt.selected { border-color: var(--accent); background: var(--accent-soft2); }
+  .mood-opt .mood-name { font-size: 10px; color: var(--text-sub); margin-top: 2px; }
+
+  .check-btn {
+    width: 100%; margin-top: 20px; background: var(--green);
+    color: #fff; border: none; padding: 15px; border-radius: var(--radius-sm);
+    font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .check-btn:disabled { opacity: .6; }
+  .save-btn {
+    width: 100%; margin-top: 12px; background: var(--accent);
+    color: #fff; border: none; padding: 15px; border-radius: var(--radius-sm);
+    font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .loading-row { display:flex; align-items:center; gap: 8px; justify-content:center; padding: 16px 0; color: var(--text-sub); font-size: 14px;}
+  .spinner {
+    width: 16px; height:16px; border: 2.5px solid var(--accent-soft); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .result-block { margin-top: 22px; }
+  .correction-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--shadow);
+  }
+  .corr-line { display:flex; align-items:flex-start; gap: 8px; margin: 8px 0; }
+  .corr-tag {
+    flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+    margin-top: 1px;
+  }
+  .tag-original { background: #FBEAEA; color: var(--danger); }
+  .tag-fixed { background: var(--green-soft); color: var(--green); }
+  .tag-natural { background: var(--blue-soft); color: var(--blue); }
+  .corr-text { font-size: 15px; line-height: 1.5; flex: 1; }
+  .corr-text.strike { text-decoration: line-through; color: var(--text-sub); }
+  .explain-box {
+    background: var(--accent-soft2); border-radius: var(--radius-sm); padding: 10px 12px;
+    font-size: 13px; color: var(--text-main); margin-top: 4px; line-height: 1.6;
+  }
+  .speak-btn {
+    background: var(--accent-soft); border: none; color: var(--accent-dark);
+    width: 30px; height: 30px; border-radius: 50%; font-size: 14px; cursor: pointer;
+    flex-shrink: 0; display:flex; align-items:center; justify-content:center;
+  }
+  .speak-btn:active { background: var(--accent); color:#fff; }
+  .mock-note {
+    font-size: 11.5px; color: var(--text-sub); text-align:center; margin-top: 4px;
+    background: #FFF3E0; padding: 8px 10px; border-radius: var(--radius-sm);
+  }
+
+  /* PRONUNCIATION PRACTICE */
+  .mic-btn {
+    background: var(--blue-soft); border: none; color: var(--blue);
+    width: 30px; height: 30px; border-radius: 50%; font-size: 14px; cursor: pointer;
+    flex-shrink: 0; display:flex; align-items:center; justify-content:center;
+  }
+  .mic-btn:active { background: var(--blue); color:#fff; }
+  .mic-btn.recording {
+    background: var(--danger); color:#fff;
+    animation: pulse-rec 1s ease-in-out infinite;
+  }
+  .mic-btn.disabled { opacity: .4; cursor: not-allowed; }
+  @keyframes pulse-rec {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(217,108,95,0.45); }
+    50% { box-shadow: 0 0 0 8px rgba(217,108,95,0); }
+  }
+  .practice-panel {
+    margin-top: 8px; background: var(--blue-soft); border-radius: var(--radius-sm);
+    padding: 12px 14px; font-size: 13.5px; line-height: 1.8; display:none;
+  }
+  .practice-panel.show { display:block; }
+  .practice-status { display:flex; align-items:center; gap:8px; color: var(--text-sub); font-size: 13px; }
+  .practice-status .spinner { width:14px; height:14px; }
+  .practice-recognized { margin-top: 6px; }
+  .practice-recognized b { color: var(--text-main); }
+  .diff-line { margin-top: 6px; }
+  .diff-word { padding: 1px 3px; border-radius: 4px; }
+  .diff-word.match { color: var(--green); font-weight: 600; }
+  .diff-word.missing { color: var(--danger); text-decoration: line-through; background:#FBEAEA; }
+  .diff-extra-note { margin-top: 4px; font-size: 12.5px; color: var(--text-sub); }
+  .practice-score { font-weight:700; color: var(--blue); }
+  .weak-words { display:flex; flex-wrap:wrap; gap:6px; margin-top: 8px; }
+  .weak-word-chip {
+    background: #fff; border: 1px solid var(--border); border-radius: 999px;
+    padding: 4px 10px; font-size: 12.5px; color: var(--danger); cursor:pointer;
+    display:flex; align-items:center; gap:4px;
+  }
+  .practice-actions { display:flex; gap:8px; margin-top: 10px; }
+  .practice-actions button {
+    flex:1; padding: 8px; border-radius: var(--radius-sm); border: 1.5px solid var(--border);
+    background:#fff; font-size: 12.5px; font-weight:600; cursor:pointer; color: var(--text-main);
+  }
+  .practice-error { color: var(--danger); font-size: 12.5px; margin-top: 4px; }
+  .practice-unsupported {
+    font-size: 12px; color: var(--text-sub); margin-top: 6px; background: #fff;
+    padding: 8px 10px; border-radius: var(--radius-sm);
+  }
+
+  /* DIARY LIST */
+  .diary-filter { display:flex; gap:8px; margin-bottom: 14px; overflow-x:auto; padding-bottom:2px;}
+  .filter-chip {
+    flex-shrink:0; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--border);
+    font-size: 13px; color: var(--text-sub); background: var(--bg-card); cursor:pointer;
+  }
+  .filter-chip.active { background: var(--accent); color:#fff; border-color: var(--accent); }
+
+  /* STATS */
+  .big-stat {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: #fff; border-radius: var(--radius-lg); padding: 26px 20px; text-align:center;
+    box-shadow: var(--shadow); margin-bottom: 18px;
+  }
+  .big-stat .num { font-size: 40px; font-weight: 800; }
+  .big-stat .label { font-size: 13px; opacity: .9; margin-top: 2px;}
+  .bar-row { display:flex; align-items:center; gap: 10px; margin-bottom: 10px; }
+  .bar-label { width: 92px; font-size: 13px; color: var(--text-main); flex-shrink:0; }
+  .bar-track { flex:1; background: var(--accent-soft2); border-radius: 999px; height: 10px; overflow:hidden;}
+  .bar-fill { height:100%; background: var(--accent); border-radius: 999px; }
+  .bar-count { width: 24px; text-align:right; font-size: 12px; color: var(--text-sub);}
+  .word-chip-list { display:flex; flex-wrap:wrap; gap: 8px; }
+  .word-chip {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 999px;
+    padding: 7px 12px; font-size: 13px; display:flex; align-items:center; gap:6px;
+  }
+  .word-chip .en { font-weight:700; color: var(--accent-dark); }
+  .word-chip .zh { color: var(--text-sub); font-size: 12px; }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 480px; background: var(--bg-card);
+    border-top: 1px solid var(--border);
+    display:flex; justify-content: space-around; align-items:center;
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+    z-index: 40;
+  }
+  .nav-btn {
+    background:none; border:none; display:flex; flex-direction:column; align-items:center; gap:2px;
+    color: var(--text-sub); font-size: 11px; cursor:pointer; padding: 6px 10px; flex:1;
+  }
+  .nav-btn .icon { font-size: 20px; }
+  .nav-btn.active { color: var(--accent-dark); font-weight:700; }
+
+  .diary-detail-actions { display:flex; gap:10px; margin-top: 16px; }
+  .diary-detail-actions button { flex:1; padding: 12px; border-radius: var(--radius-sm); border:1.5px solid var(--border);
+    background: var(--bg-card); font-size: 14px; font-weight:600; cursor:pointer; color: var(--text-main); }
+  .diary-detail-actions button.danger { color: var(--danger); border-color: #F5D3CE; }
+
+  .toast {
+    position: fixed; bottom: 92px; left:50%; transform: translateX(-50%);
+    background: var(--text-main); color:#fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 13px; z-index: 60; opacity:0; pointer-events:none; transition: opacity .25s ease;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar" id="topbar">
+    <div style="display:flex;align-items:center;gap:4px;">
+      <button class="back-btn" id="backBtn" style="visibility:hidden;">‹</button>
+      <h1 id="topbarTitle">英語日記本</h1>
+    </div>
+    <span style="font-size:20px;" id="topbarIcon">📔</span>
+  </div>
+
+  <!-- HOME VIEW -->
+  <div class="view active" id="view-home">
+    <div class="hero">
+      <div class="logo">📔</div>
+      <h1>英語日記本</h1>
+      <p class="subtitle">Write it. Hear it. Speak it.</p>
+      <p class="desc">每天寫一點英文，讓 AI 幫你檢查文法、聽懂發音、越寫越自然。</p>
+      <button class="btn-primary" id="startWriteBtn">✏️ 開始寫日記</button>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-card">
+        <div class="num" id="homeStreak">0</div>
+        <div class="label">連續天數</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="homeTotal">0</div>
+        <div class="label">總篇數</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="homeWords">0</div>
+        <div class="label">已學單字</div>
+      </div>
+    </div>
+
+    <div class="section-title">📝 最近的日記</div>
+    <div id="homeRecent"></div>
+  </div>
+
+  <!-- EDITOR VIEW -->
+  <div class="view" id="view-editor">
+    <label class="field-label">日期</label>
+    <input type="date" id="entryDate" />
+
+    <label class="field-label">今天的心情</label>
+    <div class="mood-picker" id="moodPicker">
+      <div class="mood-opt" data-mood="開心" data-emoji="😊"><div>😊</div><div class="mood-name">開心</div></div>
+      <div class="mood-opt" data-mood="平靜" data-emoji="🙂"><div>🙂</div><div class="mood-name">平靜</div></div>
+      <div class="mood-opt" data-mood="疲累" data-emoji="😪"><div>😪</div><div class="mood-name">疲累</div></div>
+      <div class="mood-opt" data-mood="難過" data-emoji="😢"><div>😢</div><div class="mood-name">難過</div></div>
+      <div class="mood-opt" data-mood="生氣" data-emoji="😠"><div>😠</div><div class="mood-name">生氣</div></div>
+    </div>
+
+    <label class="field-label">標題</label>
+    <input type="text" id="entryTitle" placeholder="幫今天取個標題..." />
+
+    <label class="field-label">英文日記內容</label>
+    <textarea id="entryContent" placeholder="Write about your day in English... (試著用英文寫寫看今天發生的事)"></textarea>
+
+    <button class="check-btn" id="checkBtn">🔍 檢查英文</button>
+
+    <div id="checkResultArea"></div>
+
+    <button class="save-btn" id="saveBtn">💾 儲存日記</button>
+  </div>
+
+  <!-- DIARY LIST VIEW -->
+  <div class="view" id="view-list">
+    <div class="diary-filter" id="diaryFilter">
+      <div class="filter-chip active" data-filter="all">全部</div>
+      <div class="filter-chip" data-filter="開心">😊 開心</div>
+      <div class="filter-chip" data-filter="平靜">🙂 平靜</div>
+      <div class="filter-chip" data-filter="疲累">😪 疲累</div>
+      <div class="filter-chip" data-filter="難過">😢 難過</div>
+      <div class="filter-chip" data-filter="生氣">😠 生氣</div>
+    </div>
+    <div id="diaryListArea"></div>
+  </div>
+
+  <!-- DIARY DETAIL VIEW -->
+  <div class="view" id="view-detail">
+    <div id="detailArea"></div>
+  </div>
+
+  <!-- STATS VIEW -->
+  <div class="view" id="view-stats">
+    <div class="big-stat">
+      <div class="num" id="statStreak">0</div>
+      <div class="label">🔥 連續寫作天數</div>
+    </div>
+    <div class="stat-row" style="margin-top:0;">
+      <div class="stat-card">
+        <div class="num" id="statTotal">0</div>
+        <div class="label">總篇數</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="statChecked">0</div>
+        <div class="label">已批改篇數</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="statWordsTotal">0</div>
+        <div class="label">已學單字</div>
+      </div>
+    </div>
+
+    <div class="section-title">📊 常犯文法類型</div>
+    <div id="grammarStatsArea"></div>
+
+    <div class="section-title">🧠 已學單字 / 片語</div>
+    <div class="word-chip-list" id="wordListArea"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="bottom-nav">
+  <button class="nav-btn active" data-view="home"><span class="icon">🏠</span>首頁</button>
+  <button class="nav-btn" data-view="editor"><span class="icon">✏️</span>寫日記</button>
+  <button class="nav-btn" data-view="list"><span class="icon">📚</span>我的日記</button>
+  <button class="nav-btn" data-view="stats"><span class="icon">📈</span>學習紀錄</button>
+</div>
+
+<script>
+/* =========================================================
+   資料層 Data Layer — localStorage
+   ========================================================= */
+const STORAGE_KEY = 'englishDiary_entries_v1';
+
+function loadEntries() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    console.error('讀取日記失敗', e);
+    return [];
+  }
+}
+function saveEntries(entries) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+}
+function uid() {
+  return 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+}
+
+/* =========================================================
+   ★ AI 校正 / 發音評測 串接架構（Adapter Pattern）
+   -----------------------------------------------------------
+   checkGrammar({ title, mood, content }) 會依序嘗試：
+     1. 呼叫後端 /api/check-grammar（真正的 Claude AI 文法校正，
+        API 金鑰安全地存在伺服器端，前端完全看不到）
+     2. 若 API_BASE_URL 未設定，或後端連不上 / 回傳錯誤，
+        自動退回「範例模擬資料」，確保網站在任何情況下都能操作，
+        並在畫面上明確標示目前是示範模式。
+
+   部署後端後，只需要把下面的 API_BASE_URL 換成你的後端網址，
+   例如 'https://your-app.onrender.com'，不需要更動任何 UI 程式碼。
+   詳細部署步驟請見 server/README.md。
+
+   發音評測（PronunciationAdapter）採用相同模式，之後可在後端
+   新增 /api/pronunciation-check 端點，接語音辨識 + 評分 API。
+   ========================================================= */
+const API_BASE_URL = ''; // TODO: 部署後端後，填入你的後端網址，例如 'https://your-app.onrender.com'
+
+const GrammarCheckAdapter = {
+  // 真正的 AI 文法校正：呼叫後端 API（金鑰只存在伺服器端）
+  remote: async function ({ title, mood, content }) {
+    const res = await fetch(`${API_BASE_URL}/api/check-grammar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, mood, content })
+    });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.message || `後端回應錯誤（${res.status}）`);
+    }
+    const data = await res.json();
+    return {
+      encouragement: data.encouragement || '',
+      corrections: Array.isArray(data.corrections) ? data.corrections : [],
+      source: 'ai'
+    };
+  },
+  // 模擬引擎：後端尚未設定時的備援方案，展示資料格式
+  mock: async function ({ content }) {
+    await sleep(900); // 模擬網路延遲
+    return {
+      encouragement: '這是範例鼓勵回饋：你今天願意動筆寫英文日記，已經是很棒的一步了，繼續保持！',
+      corrections: mockGrammarCheck(content),
+      source: 'mock'
+    };
+  }
+};
+
+/* -----------------------------------------------------------
+   朗讀練習 — 語音辨識 Adapter
+   -----------------------------------------------------------
+   目前用瀏覽器內建的 Web Speech API（SpeechRecognition）作為
+   「可運作的原型」：使用者念一句英文，瀏覽器會即時把語音轉成文字，
+   我們再用文字比對算出差異與需加強的單字。這一段完全不需要
+   後端或 API 金鑰，但僅支援桌面版 Chrome / Edge 等瀏覽器，
+   且只能做到「文字有沒有念對」，不是真正逐音素的發音評分。
+
+   未來要做到真正的「發音評測」（音準、流暢度、語調評分），
+   需要串接專門的發音評測 API（見下方 PronunciationAdapter.remote
+   的說明與網站底部的架構建議），做法會是：
+     1. 前端用 MediaRecorder 錄下音檔（而不只是拿文字）
+     2. 把音檔上傳到我們自己的後端（沿用 grammar 後端同一套
+        「金鑰只放伺服器端」的安全模式）
+     3. 後端呼叫發音評測 API，回傳每個單字的分數與回饋
+     4. 前端顯示分數與逐字回饋
+   ----------------------------------------------------------- */
+const PronunciationAdapter = {
+  // 瀏覽器內建語音辨識（真正可運作，但屬於「文字比對」而非「發音評分」）
+  browser: {
+    isSupported() {
+      return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    },
+    // 建立一個新的辨識工作，回傳一個可控制/監聽的物件
+    createSession() {
+      const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const recognition = new Ctor();
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.continuous = false;
+      return recognition;
+    }
+  },
+  // remote: async function(audioBlob, targetSentence) {
+  //   const form = new FormData();
+  //   form.append('audio', audioBlob);
+  //   form.append('targetSentence', targetSentence);
+  //   const res = await fetch(`${API_BASE_URL}/api/pronunciation-check`, { method: 'POST', body: form });
+  //   return await res.json(); // { score, wordScores: [{word, score}], feedback }
+  // } // TODO: 未來串接真正的發音評測 API
+};
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function checkGrammar({ title, mood, content }) {
+  if (API_BASE_URL) {
+    try {
+      return await GrammarCheckAdapter.remote({ title, mood, content });
+    } catch (e) {
+      console.error('AI 文法校正 API 呼叫失敗，改用示範資料：', e);
+      showToast('AI 校正服務暫時無法使用，先顯示範例批改');
+      return await GrammarCheckAdapter.mock({ content });
+    }
+  }
+  // 尚未設定後端網址，使用示範模式
+  return await GrammarCheckAdapter.mock({ content });
+}
+
+/* ---------- 模擬批改引擎 ----------
+   簡單規則 + 範例庫混合，示範資料格式。
+   正式版會用真的文法校正模型取代這裡的邏輯。
+*/
+const SAMPLE_CORRECTIONS = [
+  {
+    pattern: /\bi\s+(are|is)\b/i,
+    original: "I are very tired today.",
+    corrected: "I am very tired today.",
+    explanation: "主詞是「I」時，be 動詞要用「am」，不是「are」或「is」。這是最常見的主詞動詞一致性錯誤。",
+    natural: "I'm exhausted today.",
+    grammarType: "動詞時態/一致性"
+  },
+  {
+    pattern: /\byesterday\b.*\b(go|eat|see|do|have|make)\b/i,
+    original: "Yesterday I go to the park with my friend.",
+    corrected: "Yesterday I went to the park with my friend.",
+    explanation: "描述過去發生的事情要用「過去式」動詞，因為句子裡有「yesterday」表示過去的時間點，go 要改成 went。",
+    natural: "I went to the park with a friend yesterday.",
+    grammarType: "過去式動詞"
+  },
+  {
+    pattern: /\ba\s+[aeiouAEIOU]/,
+    original: "I ate a apple this morning.",
+    corrected: "I ate an apple this morning.",
+    explanation: "當名詞開頭是母音發音（a, e, i, o, u）時，要用「an」而不是「a」。apple 的字首是母音，所以是 an apple。",
+    natural: "I had an apple for breakfast this morning.",
+    grammarType: "冠詞 a/an"
+  },
+  {
+    pattern: /\bvery much happy|very much sad|very much tired\b/i,
+    original: "I am very much happy about the news.",
+    corrected: "I am very happy about the news.",
+    explanation: "「very much」通常用來修飾動詞（如 I like it very much），修飾形容詞時直接用「very」即可，不需要加 much。",
+    natural: "I'm so happy about the news!",
+    grammarType: "副词修饰"
+  },
+  {
+    pattern: /\bmore\s+\w+er\b/i,
+    original: "Today was more busier than yesterday.",
+    corrected: "Today was busier than yesterday.",
+    explanation: "比較級不能重複使用，busier 已經是比較級了，前面不需要再加 more。",
+    natural: "Today was way busier than yesterday.",
+    grammarType: "比較級重複"
+  }
+];
+
+const DEFAULT_DEMO_CORRECTIONS = [
+  {
+    original: "Today I very busy and I go to many meeting.",
+    corrected: "Today I was very busy and I went to many meetings.",
+    explanation: "1) 句子缺少 be 動詞「was」；2) 描述過去的事要用過去式「went」；3) meeting 是可數名詞，多個會議要加 s 變成 meetings。",
+    natural: "I had a really busy day full of meetings.",
+    grammarType: "be動詞遺漏／過去式／複數"
+  },
+  {
+    original: "I feel happy because my friend give me a gift.",
+    corrected: "I felt happy because my friend gave me a gift.",
+    explanation: "整句都在描述過去發生的事，feel 和 give 都要改成過去式 felt、gave，才會前後一致。",
+    natural: "I was so happy because my friend gave me a gift.",
+    grammarType: "過去式一致性"
+  }
+];
+
+function mockGrammarCheck(text) {
+  const sentences = text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map(s => s.trim())
+    .filter(s => s.length > 0);
+
+  const results = [];
+
+  if (sentences.length === 0) {
+    return DEFAULT_DEMO_CORRECTIONS.slice();
+  }
+
+  sentences.slice(0, 6).forEach((sentence, idx) => {
+    const matchedRule = SAMPLE_CORRECTIONS.find(r => r.pattern.test(sentence));
+    if (matchedRule) {
+      results.push({
+        original: sentence,
+        corrected: matchedRule.corrected,
+        explanation: matchedRule.explanation,
+        natural: matchedRule.natural,
+        grammarType: matchedRule.grammarType
+      });
+    } else {
+      // 沒有命中規則時，套用一個示範性的「情境化」模擬結果，
+      // 讓使用者理解格式；正式版會由真正的 AI 模型分析這句話。
+      const demo = DEFAULT_DEMO_CORRECTIONS[idx % DEFAULT_DEMO_CORRECTIONS.length];
+      results.push({
+        original: sentence,
+        corrected: sentence, // 模擬：暫時視為文法正確
+        explanation: "（示範模式）這句話在範例資料庫中沒有對應的錯誤模式，暫時視為文法正確。正式版將由 AI 模型即時分析每一句話。",
+        natural: demo.natural,
+        grammarType: "（示範）尚未偵測"
+      });
+    }
+  });
+
+  return results;
+}
+
+/* =========================================================
+   語音朗讀 Text-to-Speech
+   ========================================================= */
+function speak(text) {
+  if (!('speechSynthesis' in window)) {
+    showToast('此瀏覽器不支援語音朗讀');
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'en-US';
+  utter.rate = 0.92;
+  window.speechSynthesis.speak(utter);
+}
+
+/* =========================================================
+   朗讀練習 — 文字差異比對（word-level LCS diff）
+   ========================================================= */
+function tokenizeSentence(sentence) {
+  return String(sentence || '')
+    .replace(/[.,!?;:"“”]/g, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+function normWord(w) {
+  return String(w || '').toLowerCase().replace(/[^a-z']/g, '');
+}
+
+// 回傳一連串 {type: 'match' | 'missing' | 'extra', word} 操作序列
+function computeWordDiff(targetWords, saidWords) {
+  const a = targetWords.map(normWord);
+  const b = saidWords.map(normWord);
+  const n = a.length, m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const ops = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { ops.push({ type: 'match', word: targetWords[i] }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ type: 'missing', word: targetWords[i] }); i++; }
+    else { ops.push({ type: 'extra', word: saidWords[j] }); j++; }
+  }
+  while (i < n) { ops.push({ type: 'missing', word: targetWords[i] }); i++; }
+  while (j < m) { ops.push({ type: 'extra', word: saidWords[j] }); j++; }
+  return ops;
+}
+
+/* =========================================================
+   朗讀練習 — 錄音 / 辨識 / 結果顯示 UI
+   ========================================================= */
+let activeRecognitionSession = null; // 同時間只允許一個錄音在進行
+
+function attachPracticeUI(card, sentence, micBtn, panel) {
+  micBtn.addEventListener('click', () => {
+    if (micBtn.classList.contains('recording')) {
+      // 使用者主動停止
+      if (activeRecognitionSession) activeRecognitionSession.stop();
+      return;
+    }
+    startPractice(sentence, micBtn, panel);
+  });
+}
+
+function stopAllRecording() {
+  if (activeRecognitionSession) {
+    try { activeRecognitionSession.stop(); } catch (e) { /* ignore */ }
+  }
+}
+
+function startPractice(sentence, micBtn, panel) {
+  if (!PronunciationAdapter.browser.isSupported()) {
+    panel.classList.add('show');
+    panel.innerHTML = `<div class="practice-unsupported">🎤 這個瀏覽器不支援語音辨識，建議使用電腦版 Chrome 或 Edge 開啟本網站來使用朗讀練習。</div>`;
+    return;
+  }
+
+  // 停掉其他正在進行的錄音，一次只能錄一個
+  stopAllRecording();
+  document.querySelectorAll('.mic-btn.recording').forEach(b => b.classList.remove('recording'));
+
+  const recognition = PronunciationAdapter.browser.createSession();
+  activeRecognitionSession = recognition;
+
+  micBtn.classList.add('recording');
+  micBtn.title = '再按一次結束錄音';
+  panel.classList.add('show');
+  panel.innerHTML = `<div class="practice-status"><div class="spinner"></div>🔴 聆聽中... 請念出這句話（再按一次麥克風結束）</div>`;
+
+  let finished = false;
+
+  recognition.onresult = (event) => {
+    finished = true;
+    const said = event.results[0][0].transcript;
+    renderPracticeResult(panel, sentence, said, micBtn);
+  };
+
+  recognition.onerror = (event) => {
+    finished = true;
+    let msg = '語音辨識發生錯誤，請稍後再試。';
+    if (event.error === 'no-speech') msg = '沒有聽到聲音，請靠近麥克風再試一次。';
+    else if (event.error === 'not-allowed' || event.error === 'permission-denied') msg = '請允許瀏覽器使用麥克風權限後再試一次。';
+    else if (event.error === 'network') msg = '語音辨識需要網路連線，請確認網路狀態後再試。';
+    panel.innerHTML = `<div class="practice-error">⚠️ ${msg}</div>`;
+  };
+
+  recognition.onend = () => {
+    micBtn.classList.remove('recording');
+    micBtn.title = '錄音朗讀';
+    if (activeRecognitionSession === recognition) activeRecognitionSession = null;
+    if (!finished) {
+      panel.classList.remove('show');
+    }
+  };
+
+  try {
+    recognition.start();
+  } catch (e) {
+    micBtn.classList.remove('recording');
+    panel.innerHTML = `<div class="practice-error">⚠️ 無法啟動錄音，請稍後再試。</div>`;
+  }
+}
+
+function renderPracticeResult(panel, targetSentence, saidText, micBtn) {
+  const targetWords = tokenizeSentence(targetSentence);
+  const saidWords = tokenizeSentence(saidText);
+  const ops = computeWordDiff(targetWords, saidWords);
+
+  const matchCount = ops.filter(o => o.type === 'match').length;
+  const matchRate = targetWords.length ? Math.round((matchCount / targetWords.length) * 100) : 0;
+
+  const diffHtml = ops
+    .filter(o => o.type !== 'extra')
+    .map(o => `<span class="diff-word ${o.type}">${escapeHtml(o.word)}</span>`)
+    .join(' ');
+
+  const extraWords = ops.filter(o => o.type === 'extra').map(o => o.word);
+  const weakWords = [...new Set(ops.filter(o => o.type === 'missing').map(o => o.word))];
+
+  let html = `
+    <div class="practice-recognized">🗣️ <b>你念的內容：</b>${escapeHtml(saidText || '（沒有辨識到內容）')}</div>
+    <div class="diff-line">📝 <b>比對結果</b>（<span class="practice-score">${matchRate}%</span> 相符 — 綠色為正確，紅色為遺漏或念錯）：<br>${diffHtml || '<span class="diff-word missing">（沒有辨識到內容）</span>'}</div>
+  `;
+  if (extraWords.length) {
+    html += `<div class="diff-extra-note">你另外多念了：${extraWords.map(w => escapeHtml(w)).join(', ')}</div>`;
+  }
+  if (weakWords.length) {
+    html += `<div class="weak-words">`;
+    weakWords.forEach(w => {
+      html += `<span class="weak-word-chip" data-word="${escapeHtml(w)}">🔊 ${escapeHtml(w)}</span>`;
+    });
+    html += `</div>`;
+  } else {
+    html += `<div style="margin-top:8px;color:var(--green);font-weight:600;">🎉 太棒了，整句都念對了！</div>`;
+  }
+  html += `
+    <div class="practice-actions">
+      <button class="practice-retry-btn">🔁 再念一次</button>
+      <button class="practice-listen-btn">🔊 聽正確發音</button>
+    </div>
+  `;
+
+  panel.innerHTML = html;
+
+  panel.querySelectorAll('.weak-word-chip').forEach(chip => {
+    chip.addEventListener('click', () => speak(chip.dataset.word));
+  });
+  const retryBtn = panel.querySelector('.practice-retry-btn');
+  const listenBtn = panel.querySelector('.practice-listen-btn');
+  if (retryBtn) {
+    retryBtn.addEventListener('click', () => startPractice(targetSentence, micBtn, panel));
+  }
+  if (listenBtn) listenBtn.addEventListener('click', () => speak(targetSentence));
+}
+
+/* =========================================================
+   UI 狀態 & 導覽
+   ========================================================= */
+let currentMood = null;
+let currentCheckResults = null;
+let currentDetailId = null;
+let editingId = null;
+
+const views = ['home', 'editor', 'list', 'detail', 'stats'];
+const topbarTitles = {
+  home: '英語日記本',
+  editor: '寫日記',
+  list: '我的日記',
+  detail: '日記內容',
+  stats: '學習紀錄'
+};
+const topbarIcons = {
+  home: '📔', editor: '✏️', list: '📚', detail: '📖', stats: '📈'
+};
+
+function showView(name, opts) {
+  opts = opts || {};
+  views.forEach(v => {
+    document.getElementById('view-' + v).classList.toggle('active', v === name);
+  });
+  document.getElementById('topbarTitle').textContent = topbarTitles[name];
+  document.getElementById('topbarIcon').textContent = topbarIcons[name];
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === name);
+  });
+  document.getElementById('backBtn').style.visibility = (name === 'detail') ? 'visible' : 'hidden';
+  window.scrollTo(0, 0);
+
+  if (name === 'home') renderHome();
+  if (name === 'list') renderDiaryList('all');
+  if (name === 'stats') renderStats();
+  if (name === 'editor' && !opts.keepForm) resetEditorForm();
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => showView(btn.dataset.view));
+});
+document.getElementById('backBtn').addEventListener('click', () => showView('list'));
+document.getElementById('startWriteBtn').addEventListener('click', () => showView('editor'));
+
+/* ---------- Toast ---------- */
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+/* =========================================================
+   HOME
+   ========================================================= */
+function renderHome() {
+  const entries = loadEntries();
+  document.getElementById('homeStreak').textContent = calcStreak(entries);
+  document.getElementById('homeTotal').textContent = entries.length;
+  document.getElementById('homeWords').textContent = calcLearnedWords(entries).length;
+
+  const recentBox = document.getElementById('homeRecent');
+  recentBox.innerHTML = '';
+  const recent = [...entries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  if (recent.length === 0) {
+    recentBox.innerHTML = '<div class="empty-hint">還沒有日記，點上面的「開始寫日記」寫下你的第一篇英文日記吧！</div>';
+    return;
+  }
+  recent.forEach(entry => {
+    recentBox.appendChild(buildRecentCard(entry));
+  });
+}
+
+function buildRecentCard(entry) {
+  const div = document.createElement('div');
+  div.className = 'recent-card';
+  div.innerHTML = `
+    <div class="row1">
+      <span class="date">${entry.date}</span>
+      <span class="mood">${moodEmoji(entry.mood)}</span>
+    </div>
+    <div class="title">${escapeHtml(entry.title || '（無標題）')}</div>
+    <div class="snippet">${escapeHtml(entry.content)}</div>
+  `;
+  div.addEventListener('click', () => openDetail(entry.id));
+  return div;
+}
+
+function moodEmoji(mood) {
+  const map = { '開心': '😊', '平靜': '🙂', '疲累': '😪', '難過': '😢', '生氣': '😠' };
+  return map[mood] || '📝';
+}
+
+/* =========================================================
+   EDITOR
+   ========================================================= */
+function resetEditorForm() {
+  editingId = null;
+  currentMood = null;
+  currentCheckResults = null;
+  document.getElementById('entryDate').value = todayStr();
+  document.getElementById('entryTitle').value = '';
+  document.getElementById('entryContent').value = '';
+  document.getElementById('checkResultArea').innerHTML = '';
+  document.querySelectorAll('.mood-opt').forEach(el => el.classList.remove('selected'));
+}
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+document.getElementById('entryDate').value = todayStr();
+
+document.querySelectorAll('.mood-opt').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.mood-opt').forEach(e2 => e2.classList.remove('selected'));
+    el.classList.add('selected');
+    currentMood = el.dataset.mood;
+  });
+});
+
+document.getElementById('checkBtn').addEventListener('click', async () => {
+  const content = document.getElementById('entryContent').value.trim();
+  const title = document.getElementById('entryTitle').value.trim();
+  if (!content) {
+    showToast('請先輸入一些英文內容再檢查');
+    return;
+  }
+  const btn = document.getElementById('checkBtn');
+  const resultArea = document.getElementById('checkResultArea');
+  btn.disabled = true;
+  resultArea.innerHTML = '<div class="loading-row"><div class="spinner"></div>AI 正在檢查你的英文日記...</div>';
+
+  try {
+    const result = await checkGrammar({ title, mood: currentMood, content });
+    currentCheckResults = result;
+    renderCheckResults(result);
+  } catch (e) {
+    console.error(e);
+    resultArea.innerHTML = '<div class="empty-hint">檢查失敗，請稍後再試。</div>';
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function buildResultsBlock(result) {
+  // 相容舊格式：若直接傳入陣列（例如舊資料），包成標準格式
+  if (Array.isArray(result)) {
+    result = { corrections: result, encouragement: '', source: 'mock' };
+  }
+  const { corrections = [], encouragement = '', source = 'mock' } = result || {};
+
+  const block = document.createElement('div');
+  block.className = 'result-block';
+
+  if (encouragement) {
+    const encCard = document.createElement('div');
+    encCard.className = 'correction-card';
+    encCard.style.background = 'var(--accent-soft2)';
+    encCard.style.border = '1px solid var(--accent-soft)';
+    encCard.innerHTML = `<div style="font-size:14px;line-height:1.7;">💬 <b>老師的話：</b>${escapeHtml(encouragement)}</div>`;
+    block.appendChild(encCard);
+  }
+
+  if (corrections.length === 0) {
+    const okCard = document.createElement('div');
+    okCard.className = 'empty-hint';
+    okCard.textContent = '✅ 這篇日記的文法看起來很不錯，繼續保持！';
+    block.appendChild(okCard);
+  }
+
+  corrections.forEach(r => {
+    const card = document.createElement('div');
+    card.className = 'correction-card';
+    card.innerHTML = `
+      <div class="corr-line">
+        <span class="corr-tag tag-original">原句</span>
+        <span class="corr-text strike">${escapeHtml(r.original)}</span>
+        <button class="speak-btn" title="朗讀原句">🔊</button>
+      </div>
+      <div class="corr-line">
+        <span class="corr-tag tag-fixed">修正版</span>
+        <span class="corr-text">${escapeHtml(r.corrected)}</span>
+        <button class="speak-btn" title="朗讀修正版">🔊</button>
+        <button class="mic-btn" title="錄音朗讀">🎤</button>
+      </div>
+      <div class="practice-panel"></div>
+      <div class="explain-box">📘 <b>中文文法說明：</b>${escapeHtml(r.explanation)}${r.grammarType ? `<br><span style="color:var(--text-sub);font-size:12px;">分類：${escapeHtml(r.grammarType)}</span>` : ''}</div>
+      <div class="corr-line" style="margin-top:10px;">
+        <span class="corr-tag tag-natural">更自然</span>
+        <span class="corr-text">${escapeHtml(r.natural)}</span>
+        <button class="speak-btn" title="朗讀更自然說法">🔊</button>
+        <button class="mic-btn" title="錄音朗讀">🎤</button>
+      </div>
+      <div class="practice-panel"></div>
+    `;
+    const speakBtns = card.querySelectorAll('.speak-btn');
+    speakBtns[0].addEventListener('click', () => speak(r.original));
+    speakBtns[1].addEventListener('click', () => speak(r.corrected));
+    speakBtns[2].addEventListener('click', () => speak(r.natural));
+
+    const micBtns = card.querySelectorAll('.mic-btn');
+    const practicePanels = card.querySelectorAll('.practice-panel');
+    attachPracticeUI(card, r.corrected, micBtns[0], practicePanels[0]);
+    attachPracticeUI(card, r.natural, micBtns[1], practicePanels[1]);
+
+    block.appendChild(card);
+  });
+
+  const note = document.createElement('div');
+  note.className = 'mock-note';
+  note.textContent = source === 'ai'
+    ? '✨ 以上為 AI 即時批改結果。'
+    : '💡 目前顯示為範例批改結果（模擬資料）——尚未連上 AI 文法校正後端，請見 server/README.md 設定。';
+  block.appendChild(note);
+
+  return block;
+}
+
+function renderCheckResults(result) {
+  const area = document.getElementById('checkResultArea');
+  area.innerHTML = '';
+  area.appendChild(buildResultsBlock(result));
+}
+
+document.getElementById('saveBtn').addEventListener('click', () => {
+  const date = document.getElementById('entryDate').value || todayStr();
+  const title = document.getElementById('entryTitle').value.trim();
+  const content = document.getElementById('entryContent').value.trim();
+
+  if (!content) {
+    showToast('請先寫一些日記內容');
+    return;
+  }
+  if (!currentMood) {
+    showToast('請選擇今天的心情');
+    return;
+  }
+
+  const entries = loadEntries();
+  const entryData = {
+    id: editingId || uid(),
+    date, mood: currentMood, title, content,
+    corrections: currentCheckResults ? currentCheckResults.corrections : null,
+    encouragement: currentCheckResults ? currentCheckResults.encouragement : null,
+    correctionsSource: currentCheckResults ? currentCheckResults.source : null,
+    createdAt: editingId ? (entries.find(e => e.id === editingId) || {}).createdAt || Date.now() : Date.now(),
+    updatedAt: Date.now()
+  };
+
+  if (editingId) {
+    const idx = entries.findIndex(e => e.id === editingId);
+    if (idx >= 0) entries[idx] = entryData; else entries.push(entryData);
+  } else {
+    entries.push(entryData);
+  }
+  saveEntries(entries);
+  showToast('日記已儲存 ✓');
+  showView('list');
+});
+
+/* =========================================================
+   DIARY LIST
+   ========================================================= */
+document.querySelectorAll('.filter-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    renderDiaryList(chip.dataset.filter);
+  });
+});
+
+function renderDiaryList(filter) {
+  const entries = loadEntries();
+  const filtered = filter === 'all' ? entries : entries.filter(e => e.mood === filter);
+  const sorted = [...filtered].sort((a, b) => b.date.localeCompare(a.date));
+  const area = document.getElementById('diaryListArea');
+  area.innerHTML = '';
+  if (sorted.length === 0) {
+    area.innerHTML = '<div class="empty-hint">這個分類還沒有日記。</div>';
+    return;
+  }
+  sorted.forEach(entry => area.appendChild(buildRecentCard(entry)));
+}
+
+/* =========================================================
+   DETAIL
+   ========================================================= */
+function openDetail(id) {
+  currentDetailId = id;
+  const entries = loadEntries();
+  const entry = entries.find(e => e.id === id);
+  if (!entry) return;
+  const area = document.getElementById('detailArea');
+
+  let html = `
+    <div class="recent-card" style="cursor:default;">
+      <div class="row1">
+        <span class="date">${entry.date}</span>
+        <span class="mood">${moodEmoji(entry.mood)} ${escapeHtml(entry.mood || '')}</span>
+      </div>
+      <div class="title" style="font-size:18px;margin-top:8px;">${escapeHtml(entry.title || '（無標題）')}</div>
+      <div style="margin-top:10px;font-size:15px;line-height:1.7;white-space:pre-wrap;">${escapeHtml(entry.content)}
+        <button class="speak-btn" style="margin-left:6px;vertical-align:middle;" title="朗讀全文" id="speakFullBtn">🔊</button>
+      </div>
+    </div>
+  `;
+
+  const hasResults = (entry.corrections && entry.corrections.length) || entry.encouragement;
+  if (hasResults) {
+    html += `<div class="section-title">✅ 批改結果</div>`;
+  }
+  area.innerHTML = html;
+
+  if (hasResults) {
+    area.appendChild(buildResultsBlock({
+      corrections: entry.corrections || [],
+      encouragement: entry.encouragement || '',
+      source: entry.correctionsSource || 'mock'
+    }));
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'diary-detail-actions';
+  actions.innerHTML = `
+    <button id="editEntryBtn">✏️ 編輯</button>
+    <button id="deleteEntryBtn" class="danger">🗑️ 刪除</button>
+  `;
+  area.appendChild(actions);
+
+  document.getElementById('speakFullBtn').addEventListener('click', () => speak(entry.content));
+  document.getElementById('editEntryBtn').addEventListener('click', () => {
+    editingId = entry.id;
+    currentMood = entry.mood;
+    currentCheckResults = (entry.corrections || entry.encouragement) ? {
+      corrections: entry.corrections || [],
+      encouragement: entry.encouragement || '',
+      source: entry.correctionsSource || 'mock'
+    } : null;
+    document.getElementById('entryDate').value = entry.date;
+    document.getElementById('entryTitle').value = entry.title || '';
+    document.getElementById('entryContent').value = entry.content;
+    document.querySelectorAll('.mood-opt').forEach(el => {
+      el.classList.toggle('selected', el.dataset.mood === entry.mood);
+    });
+    if (currentCheckResults) renderCheckResults(currentCheckResults);
+    else document.getElementById('checkResultArea').innerHTML = '';
+    showView('editor', { keepForm: true });
+  });
+  document.getElementById('deleteEntryBtn').addEventListener('click', () => {
+    if (confirm('確定要刪除這篇日記嗎？')) {
+      const remaining = loadEntries().filter(e => e.id !== entry.id);
+      saveEntries(remaining);
+      showToast('已刪除');
+      showView('list');
+    }
+  });
+
+  showView('detail');
+}
+
+/* =========================================================
+   STATS
+   ========================================================= */
+function calcStreak(entries) {
+  if (entries.length === 0) return 0;
+  const dateSet = new Set(entries.map(e => e.date));
+  let streak = 0;
+  let d = new Date();
+  // 若今天沒寫，從昨天開始算（避免今天還沒寫就歸零）
+  let checkDate = new Date(d);
+  const todayKey = todayStr();
+  if (!dateSet.has(todayKey)) {
+    checkDate.setDate(checkDate.getDate() - 1);
+  }
+  while (true) {
+    const key = checkDate.getFullYear() + '-' + String(checkDate.getMonth() + 1).padStart(2, '0') + '-' + String(checkDate.getDate()).padStart(2, '0');
+    if (dateSet.has(key)) {
+      streak++;
+      checkDate.setDate(checkDate.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+function calcGrammarStats(entries) {
+  const counts = {};
+  entries.forEach(e => {
+    if (!e.corrections) return;
+    e.corrections.forEach(r => {
+      if (!r.grammarType || r.grammarType.startsWith('（示範）')) return;
+      counts[r.grammarType] = (counts[r.grammarType] || 0) + 1;
+    });
+  });
+  return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+}
+
+function calcLearnedWords(entries) {
+  // 模擬：從「更自然的說法」中擷取關鍵字彙，做為已學單字/片語展示
+  const seen = new Set();
+  const words = [];
+  const VOCAB_BANK = [
+    { en: 'exhausted', zh: '筋疲力盡的' },
+    { en: 'a really busy day', zh: '真的很忙的一天' },
+    { en: 'so happy', zh: '非常開心' },
+    { en: 'way busier', zh: '忙碌許多' },
+    { en: 'full of meetings', zh: '滿滿都是會議' }
+  ];
+  entries.forEach(e => {
+    if (!e.corrections) return;
+    e.corrections.forEach(r => {
+      if (!r.natural) return;
+      VOCAB_BANK.forEach(v => {
+        if (r.natural.toLowerCase().includes(v.en.toLowerCase()) && !seen.has(v.en)) {
+          seen.add(v.en);
+          words.push(v);
+        }
+      });
+    });
+  });
+  return words;
+}
+
+function renderStats() {
+  const entries = loadEntries();
+  const streak = calcStreak(entries);
+  const checkedCount = entries.filter(e => e.corrections && e.corrections.length).length;
+  const words = calcLearnedWords(entries);
+  const grammarStats = calcGrammarStats(entries);
+
+  document.getElementById('statStreak').textContent = streak;
+  document.getElementById('statTotal').textContent = entries.length;
+  document.getElementById('statChecked').textContent = checkedCount;
+  document.getElementById('statWordsTotal').textContent = words.length;
+
+  const gArea = document.getElementById('grammarStatsArea');
+  gArea.innerHTML = '';
+  if (grammarStats.length === 0) {
+    gArea.innerHTML = '<div class="empty-hint">目前還沒有足夠的批改紀錄，多寫幾篇日記並使用「檢查英文」後，這裡會顯示你常犯的文法類型。</div>';
+  } else {
+    const max = Math.max(...grammarStats.map(g => g[1]));
+    grammarStats.forEach(([type, count]) => {
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      row.innerHTML = `
+        <div class="bar-label">${escapeHtml(type)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(count / max * 100).toFixed(0)}%"></div></div>
+        <div class="bar-count">${count}</div>
+      `;
+      gArea.appendChild(row);
+    });
+  }
+
+  const wArea = document.getElementById('wordListArea');
+  wArea.innerHTML = '';
+  if (words.length === 0) {
+    wArea.innerHTML = '<div class="empty-hint">還沒有學到新單字，寫日記並檢查英文後，這裡會累積你學過的實用詞彙與片語。</div>';
+  } else {
+    words.forEach(w => {
+      const chip = document.createElement('div');
+      chip.className = 'word-chip';
+      chip.innerHTML = `<span class="en">${escapeHtml(w.en)}</span><span class="zh">${escapeHtml(w.zh)}</span>`;
+      chip.style.cursor = 'pointer';
+      chip.addEventListener('click', () => speak(w.en));
+      wArea.appendChild(chip);
+    });
+  }
+}
+
+/* =========================================================
+   工具函式
+   ========================================================= */
+function escapeHtml(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+/* =========================================================
+   初始化
+   ========================================================= */
+renderHome();
+</script>
+</body>
+</html>
