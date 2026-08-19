@@ -1,0 +1,15 @@
+{
+  "name": "english-diary-grammar-server",
+  "version": "1.0.0",
+  "description": "英語日記本 — AI 文法校正後端（純 Node.js 內建模組，不需要 npm install。API 金鑰只存在伺服器端環境變數，不會出現在前端）",
+  "main": "server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {}
+}
