@@ -132,10 +132,12 @@ document.addEventListener('click',e=>{
   const {do:action,val}=b.dataset;
   if(action==='settings') settings();
   else if(action==='close') $('#preferences').close();
+  else if(action==='preview') speak($('.voiceSample p').textContent,false,b,voiceOptions());
   else if(action==='pref-save'){
     const changed=progress().level!==$('#prefLevel').value;
     chooseLevel($('#prefLevel').value,$('#autoLevel').checked);
-    Object.assign(prefs,{transcribe:$('#transcribe').checked,lang:$('#accent').value,online:$('#online').checked});
+    if($('#recordMode'))prefs.recordMode=$('#recordMode').value;
+    Object.assign(prefs,voiceOptions(),{online:$('#online').checked});
     $('#preferences').close();
     if(writeData(PREFS,prefs)) showToast('已儲存練習設定');
     if($('#mode')) $('#mode').textContent=modeText();

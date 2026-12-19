@@ -8,7 +8,7 @@ const drain = () => new Promise(resolve => setImmediate(resolve));
 
 function fixture(opts = {}) {
   let time = 0;
-  const calls = {ended: 0, ready: 0, sessions: [], errors: [], done: [], prompts: 0};
+  const calls = {ended: 0, ready: 0, sessions: [], errors: [], done: [], prompts: 0, previews: [], statuses: []};
   const timers = new Map();
   const track = {addEventListener(type, fn) { this[type] = fn; }, stop() { calls.ended++; }};
   const stream = {getTracks: () => [track]};
@@ -26,22 +26,27 @@ function fixture(opts = {}) {
       }
     },
     webkitSpeechRecognition: class {
-      start() { calls.sessions.push(this); queueMicrotask(() => this.onstart()); }
+      start() {
+        if (opts.startThrows) throw Error('Blocked');
+        calls.sessions.push(this);
+        if (!opts.hold) queueMicrotask(() => this.onstart());
+      }
       abort() { this.aborted = true; }
       stop() {
         if (opts.stopThrows) throw new Error('Cannot stop');
         this.stopped = true;
       }
       result(text) { this.onresult({results:text.map(transcript=>[{transcript}])}); }
+      draft(text) { this.onresult({results:text.map((transcript,i)=>Object.assign([{transcript}], {isFinal:i < text.length - 1}))}); }
     }
   };
   if (opts.noMedia) delete window.MediaRecorder;
   if (opts.noSpeech) delete window.webkitSpeechRecognition;
-  if (opts.silent) {
+  if (opts.silent || opts.soft) {
     window.AudioContext = class {
       state = 'running';
       createMediaStreamSource() { return {connect() {}}; }
-      createAnalyser() { return {getFloatTimeDomainData() {}}; }
+      createAnalyser() { return {getFloatTimeDomainData(data) { if (opts.soft) data[0] = 0.0005; }}; }
       close() { return Promise.resolve(); }
     };
   }
@@ -57,7 +62,9 @@ function fixture(opts = {}) {
     clearTimeout(ms) { timers.delete(ms); }
   });
   const start = (transcribe = true) => window.Voice.start({
-    lang:'en-GB', transcribe,
+    lang:'en-GB', transcribe, recognitionOnly:opts.recognitionOnly,
+    onTranscript: text => calls.previews.push(text),
+    onStatus: message => calls.statuses.push(message),
     onReady: () => calls.ready++,
     onError: m => calls.errors.push(m),
     onDone: r => calls.done.push(r)
@@ -105,7 +112,7 @@ test('opted out, missing and failed recognition still allow audio replay', async
     control.stop();
     await drain();
     if (mode==='stall') {
-      timers.get(2500)();
+      timers.get(6000)();
       assert.ok(calls.sessions[0].aborted);
     }
     assert.equal(calls.errors.length,0);
@@ -213,7 +220,7 @@ test('recorder timeout preserves transcript and ignores late data', async () => 
   await drain();
   calls.sessions[0].result(['Still here.']);
   calls.sessions[0].onend();
-  timers.get(2500)();
+  timers.get(6000)();
   calls.recorder.ondataavailable({data:new Blob(['late data'])});
   calls.recorder.onstop();
   assert.equal(calls.done.length,1);
@@ -257,5 +264,157 @@ test('denial, disconnection, silence, short clip and empty recording never compl
     assert.equal(calls.done.length,0,mode);
     assert.equal(calls.errors.length,1,mode);
     assert.equal(calls.sessions.length,0);
+  }
+});
+
+test('recognition-only takes a single utterance without opening MediaRecorder or its microphone stream',async () => {
+  const {calls,start,tick,timers} = fixture({recognitionOnly:true, denied:true});
+  start(false);
+  await drain();
+  assert.equal(calls.prompts,0);
+  const [speech] = calls.sessions;
+  assert.equal(speech.continuous,false);
+  assert.equal(speech.interimResults,true);
+  assert.equal(calls.ready,1);
+  tick();
+  speech.draft(['I want']);
+  speech.draft(['I wanted']);
+  speech.result(['I wanted tea.']);
+  speech.onend();
+  speech.onend();
+  assert.equal(calls.done.length,1);
+  assert.equal(calls.done[0].text,'I wanted tea.');
+  assert.equal(calls.done[0].blob,null);
+  assert.equal(calls.done[0].error,'');
+  assert.equal(calls.done[0].partial,false);
+  assert.deepEqual(calls.previews,['I want','I wanted','I wanted tea.']);
+  assert.equal(timers.size,0);
+});
+
+test('recognition-only never silently requests a recording after a failure',async () => {
+  for (const opts of [{noSpeech:true},{startThrows:true},{},{hold:true}]) {
+    const {calls,start,timers} = fixture({recognitionOnly:true,...opts});
+    start();
+    await drain();
+    if (opts.hold) timers.get(45000)();
+    else if (calls.sessions.length) calls.sessions[0].onerror({error:'network'});
+    assert.equal(calls.prompts,0);
+    assert.equal(calls.errors.length,1);
+    assert.equal(timers.size,0);
+    if (opts.hold) assert.equal(calls.sessions[0].aborted,true);
+    else if (calls.sessions.length) assert.match(calls.errors[0],/網路/);
+  }
+});
+
+test('interim replacement, duplicate mobile results, empty last event, and late final',async () => {
+  const {calls,start,tick} = fixture();
+  const control = start();
+  await drain();
+  const [speech] = calls.sessions;
+  assert.equal(speech.interimResults,true);
+  speech.draft(['I']);
+  speech.draft(['I ordered tea.','I ordered tea.']);
+  speech.draft(['I ordered tea.','And']);
+  speech.draft(['I ordered tea.','And','And']);
+  speech.draft([]);
+  assert.deepEqual(calls.previews,['I','I ordered tea.','I ordered tea. And']);
+  tick();
+  control.stop();
+  await drain();
+  speech.result(['I ordered tea.','And cake.']);
+  speech.onend();
+  assert.equal(calls.done[0].text,'I ordered tea. And cake.');
+  assert.equal(calls.done[0].partial,false);
+  assert.equal(calls.done[0].error,'');
+});
+
+test('draft survives recognizer failure or timeout, flagged as incomplete and not restarted',async () => {
+  for (const mode of ['timeout','error','end']) {
+    const {calls,start,tick,timers} = fixture();
+    const control = start();
+    await drain();
+    const [speech] = calls.sessions;
+    speech.draft(['First sentence.','I like tea']);
+    tick();
+    control.stop();
+    await drain();
+    if (mode==='timeout') timers.get(6000)();
+    if (mode==='error') speech.onerror({error:'network'});
+    speech.onend();
+    speech.result(['ignore']);
+    assert.equal(calls.done[0].text,'First sentence. I like tea');
+    assert.equal(calls.done[0].partial,true);
+    assert.match(calls.done[0].error,/不完整/);
+    assert.ok(calls.done[0].blob.size);
+    assert.equal(calls.previews.length,1);
+    assert.equal(calls.sessions.length,1);
+    assert.equal(timers.size,0);
+  }
+});
+
+test('recording waits to announce listening, but does not hang on stalled or denied recognition',async () => {
+  for (const mode of ['slow','rejected','stall','cancel']) {
+    const {calls,start,tick,timers} = fixture({hold:true});
+    const control = start();
+    await drain();
+    const [speech] = calls.sessions;
+    assert.equal(calls.ready,0);
+    if (mode==='cancel') {
+      control.cancel();
+      speech.onstart();
+      speech.result(['ignore']);
+      assert.equal(calls.ready,0);
+      assert.equal(calls.previews.length,0);
+      assert.equal(timers.size,0);
+      continue;
+    }
+    if (mode==='stall') timers.get(5000)();
+    if (mode==='rejected') speech.onerror({error:'not-allowed'});
+    if (mode==='slow') speech.onaudiostart();
+    assert.equal(calls.ready,1);
+    if (mode==='rejected') assert.match(calls.statuses.at(-1),/允許/);
+    tick();
+    control.stop();
+    await drain();
+    speech.onend();
+    assert.equal(calls.done.length,1);
+    assert.ok(calls.done[0].blob.size);
+    assert.equal(timers.size,0);
+  }
+});
+
+test('a soft signal is not digital silence',async () => {
+  const {calls,start,tick} = fixture({soft:true});
+  const control = start(false);
+  await drain();
+  for (let i=0;i<4;i++) calls.interval();
+  tick();
+  control.stop();
+  await drain();
+  assert.ok(calls.done[0].blob.size);
+});
+
+test('when the phone gives the mic to the recognizer, preserve its transcript',async () => {
+  for (const mode of ['recorder','stream','stop']) {
+    const {calls,start,tick,track,timers} = fixture();
+    start();
+    await drain();
+    const [speech] = calls.sessions;
+    if (mode==='recorder') calls.recorder.onerror();
+    if (mode==='stream') track.ended();
+    if (mode==='stop') calls.recorder.onstop();
+    calls.recorder.ondataavailable({data:new Blob(['unplayable'])});
+    calls.recorder.onstop();
+    assert.equal(calls.errors.length,0);
+    assert.equal(calls.ended,1);
+    assert.match(calls.statuses.at(-1),/仍在辨識/);
+    tick();
+    speech.result(['Hello from my phone.']);
+    speech.onend();
+    assert.equal(calls.done.length,1);
+    assert.equal(calls.done[0].blob,null);
+    assert.equal(calls.done[0].text,'Hello from my phone.');
+    assert.match(calls.done[0].error,/無法回放/);
+    assert.equal(timers.size,0);
   }
 });

@@ -97,7 +97,7 @@ function liveButtons(s,a){
   const textOK=!!a.text&&/[a-z]/i.test(a.text);
   return `<div class="chatReplies">
     ${!a.typed?`<label>確認你剛才說的話<textarea id="transcript" maxlength="800" rows="2" lang="en" placeholder="可在這裡補上回答，讓下一題接著問。">${esc((a.text||'').slice(0,800))}</textarea></label>`:''}
-    <p class="fine">${!textOK?'若沒有辨識文字，請先補上英文回答。 ':''}${s.live.cloud?'按下送出後，AI 會收到這次的問答文字。':'本機依回答中的關鍵字選擇下一題。'}</p>
+    <p class="fine">${!textOK?'沒有文字時，可用英文鍵盤聽寫，或重新辨識。 ':''}${s.live.cloud?'按下送出後，AI 會收到這次的問答文字。':'本機依回答中的關鍵字選擇下一題。'}</p>
     <div class="actions">${!last?btn('chat-next','送出並繼續','chat','primary'):''}
       ${btn('chat-finish','送出並看回饋','check',last?'primary':'secondary')}</div>
     <p role="status" id="liveError"></p></div>`;
