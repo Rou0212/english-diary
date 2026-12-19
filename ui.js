@@ -65,56 +65,96 @@ function toggleFav(button) {
   document.querySelectorAll('[data-do="fav"]').forEach(b=>{if(b.dataset.val===en) b.outerHTML=favorite(en,b.dataset.zh);});
   showToast(found?'已移除收藏':'已加入收藏，可以遮住英文再練一次。');
 }
-let speech, speakingButton;
-function stopSounds() {
-  if (speech) {
-    speech=null;
-    window.speechSynthesis?.cancel();
-  }
+let speakingButton;
+function endSpeech() {
   speakingButton?.classList.remove('playing');
   speakingButton=null;
+}
+function stopNarration(){
+  Narrator.stop();
+  endSpeech();
+}
+function stopSounds() {
+  stopNarration();
   document.querySelectorAll('audio').forEach(a=>a.pause());
 }
-function speak(text,slow=false,button) {
+function speak(text,slow=false,button,options=prefs) {
   const toggled=button && speakingButton===button;
   stopSounds();
-  if (toggled) return;
-  if(!window.speechSynthesis || !window.SpeechSynthesisUtterance) return showToast('這個瀏覽器沒有朗讀功能，請改用 Chrome 或 Safari。');
-  const synth=window.speechSynthesis;
-  const voices=synth.getVoices();
-  const voice=voices.find(v=>v.lang.replace('_','-')===prefs.lang);
-  const chunks=text.match(/[^.!?\n]{1,170}(?:[.!?]+|\s+|$)|.{1,170}/g)||[text];
+  const note=$('#preferences[open] #voiceNote');
+  if(note)note.textContent='';
+  if(toggled)return;
   speakingButton=button;
   button?.classList.add('playing');
-  function next(){
-    const line=chunks.shift();
-    if(!line) return stopSounds();
-    const u=speech=new SpeechSynthesisUtterance(line);
-    u.lang=prefs.lang;
-    if(voice) u.voice=voice;
-    u.rate=slow?0.68:0.95;
-    u.onend=()=>{if(speech===u) next();};
-    u.onerror=()=>{if(speech===u){stopSounds();showToast('無法朗讀，請確認裝置已安裝英文語音。');}};
-    synth.speak(u);
+  Narrator.speak(text,{
+    lang:options.lang,voiceURI:options.voiceURI,style:options.style,slow,
+    onEnd:endSpeech,
+    onError:message=>{
+      endSpeech();
+      if(note)note.textContent=message;
+      else showToast(message);
+    }
+  });
+}
+function voiceOptions(){
+  return {lang:$('#accent').value,voiceURI:$('#voiceChoice').value,style:$('#voiceStyle').value};
+}
+function setupVoices(dialog){
+  const accent=$('#accent'), choice=$('#voiceChoice'), style=$('#voiceStyle');
+  const selected={[prefs.lang]:prefs.voiceURI||''};
+  accent.value=prefs.lang;
+  style.value=prefs.style==='steady'?'steady':'expressive';
+  function fill(){
+    const voices=Narrator.voices(accent.value);
+    const best=voices.find(v=>v.localService!==false);
+    choice.replaceChildren(new Option(best?'自動選擇 · '+best.name:'自動選擇 · 系統預設',''));
+    for(const v of voices){
+      choice.add(new Option(v.name+(v.localService===false?'（連網）':''),v.voiceURI));
+    }
+    if(selected[accent.value]&&voices.some(v=>v.voiceURI===selected[accent.value])){
+      choice.value=selected[accent.value];
+    }
+    $('#voiceHelp').textContent=!Narrator.available()?'此瀏覽器沒有朗讀功能，請換瀏覽器試試。':
+      '可試聽不同聲音。連網語音可能會把朗讀文字送至語音服務。';
   }
-  next();
+  fill();
+  accent.onchange=()=>{stopNarration();fill();};
+  choice.onchange=()=>{stopNarration();selected[accent.value]=choice.value;};
+  style.onchange=stopNarration;
+  window.speechSynthesis?.addEventListener?.('voiceschanged',fill);
+  dialog.onclose=()=>{
+    window.speechSynthesis?.removeEventListener?.('voiceschanged',fill);
+    stopNarration();
+  };
 }
 function listen(text,label='聽示範',cls='secondary') {
   return btn('say',label,'volume',cls,text,label?'':'聽英文示範');
 }
 function settings(){
+  stopSounds();
   const dialog=$('#preferences');
   dialog.innerHTML=`<div class="row"><h2 id="prefHeading">練習設定</h2>${btn('close','','close','square','','關閉')}</div>
-    <label>示範口音<select id="accent"><option value="en-US">美式英文</option><option value="en-GB">英式英文</option></select></label>
-    <p class="fine">朗讀使用裝置可用的英文語音。若沒有指定口音，瀏覽器可能改用預設聲音。</p>
+    <div class="voiceOptions">
+      <label>示範口音<select id="accent"><option value="en-US">美式英文</option><option value="en-GB">英式英文</option></select></label>
+      <label>語調<select id="voiceStyle"><option value="expressive">自然對話</option><option value="steady">平穩朗讀</option></select></label>
+    </div>
+    <label>英文聲音<select id="voiceChoice"></select></label>
+    <div class="voiceSample">
+      <p lang="en">Really? That sounds great! What time should we meet?</p>
+      ${btn('preview','試聽','volume','secondary small')}
+    </div>
+    <p id="voiceNote" role="status" class="fine"></p>
+    <p class="fine" id="voiceHelp"></p>
     <label>口說難度<select id="prefLevel">${levelOptions(progress().level)}</select></label>
     <label class="choice"><input id="autoLevel" type="checkbox" ${progress().auto?'checked':''}> 逐步提高難度</label>
     <p class="fine">每完整錄完 3 組不同的當級每日挑戰或本週情境，下一組提高一級，最高 C1。這是課程進度，不代表能力檢定結果。經典情境保留原難度。</p>
-    <label class="choice"><input type="checkbox" id="transcribe" ${prefs.transcribe?'checked':''} ${Voice.canTranscribe()?'':'disabled'}> 語音轉文字</label>
-    <p class="fine">${Voice.canTranscribe()?'開啟後，瀏覽器可能把語音傳給語音辨識服務，提供逐字比對。':'此瀏覽器不支援語音辨識。'}本站不保存錄音，離開本次練習就會清除。</p>
+    ${Voice.canTranscribe()&&Voice.canRecord()?`<label>優先顯示的按鈕<select id="recordMode"><option value="recognize">錄音＋辨識</option><option value="speech-only">只辨識</option><option value="record">只錄音</option></select></label>`:''}
+    <p class="fine">${Voice.canTranscribe()?'按下辨識時，瀏覽器可能把語音傳給語音辨識服務。':'目前無法直接辨識，請改用手機英文鍵盤的聽寫功能。'}本站不保存錄音，離開本次練習就會清除。</p>
     <label class="choice"><input type="checkbox" id="online" ${prefs.online?'checked':''}> AI 文法檢查</label>
     <p class="fine">開啟後按「檢查英文」，會將標題、心情與內文送至原有的文法服務（english-diary.onrender.com）交由 Claude 處理。關閉時只用本機規則。</p>
-    ${btn('pref-save','儲存設定','check','primary')}`;
-  $('#accent').value=prefs.lang;
+    <div class="saveSettings">${btn('pref-save','儲存設定','check','primary')}</div>`;
+  if($('#recordMode'))$('#recordMode').value=prefs.recordMode||'recognize';
+  setupVoices(dialog);
   dialog.showModal();
+  dialog.scrollTop=0;
 }

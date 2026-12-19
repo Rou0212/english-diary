@@ -146,6 +146,33 @@ audio{display:block;margin:12px 0;width:100%;max-width:470px}
 body,html{scroll-padding-bottom:90px}
 .practice audio{min-width:0}
 .practice [lang="en"],.saved [lang="en"]{overflow-wrap:anywhere}
+.voiceOptions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.voiceOptions label,#preferences select{min-width:0;text-overflow:ellipsis}
+.voiceSample,.listening{background:#eef6f1;border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.voiceSample p,.listening p{margin:0;color:#295646}
+.voiceSample p{line-height:1.4;font-size:1.04rem;font-family:Georgia,serif}
+.voiceSample button{flex-shrink:0;padding:8px 11px}
+#voiceNote{color:#a53524}
+#voiceHelp{margin-bottom:19px}
+.listening{display:block;margin-bottom:16px}
+#micStatus:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#1a8363;margin-right:8px}
+#liveWords:not(:empty){font-size:1.22rem;line-height:1.45;margin-top:8px;overflow-wrap:anywhere}
+#micOptions .fine{margin:0 0 10px}
+.micLinks:not(:empty){margin-top:8px}
+.micActions{gap:9px}
+.micLinks{justify-content:space-between;gap:6px}
+#error:not(:empty){margin:6px 0 14px}
+#preferences .saveSettings{position:sticky;bottom:-1px;padding:12px 0 4px;background:white;box-shadow:0 24px 0 white}
+#preferences .saveSettings .primary{margin:0}
+@media(max-width:540px){
+  #preferences{padding:18px}
+  #preferences select{padding:10px 7px}
+  .micActions .primary{width:100%}
+  .micActions .secondary{flex:1;padding-inline:9px}
+  .voiceSample{padding:12px;flex-wrap:wrap}
+  .voiceSample p{flex:1 1 132px}
+  .micLinks .secondary{padding-inline:10px}
+}
 @media(max-width:1050px){
   .bar{height:72px}.tools{gap:4px}.brand{font-size:1.24rem;gap:6px}
   nav a{font-size:.91rem;gap:6px}nav a svg{display:none}

@@ -78,6 +78,30 @@ function coaching(scene,index,text){
   if(scene.id==='plans'&&index===0&&!/\b(about|let|could|should|want)\b/i.test(text))return '試試 How about 加上動名詞，把這個活動變成邀請。';
   return '';
 }
+function inputOptions(s,isTalk,a){
+  const mic=Voice.canRecord(), text=Voice.canTranscribe();
+  const failed=s.tryRecognitionOnly||!!(a&&!a.typed&&a.transcribed&&(!a.text||a.partial));
+  const options=[];
+  if(mic&&text)options.push(['recognize',a?'再錄音＋辨識':'錄音＋辨識']);
+  if(text)options.push(['speech-only','只辨識']);
+  if(mic)options.push(['record','只錄音']);
+  if(!mic&&!text)options.push(['type',isTalk?'打字回答':'鍵盤聽寫']);
+  const preferred=failed?'speech-only':prefs.recordMode||'recognize';
+  const i=options.findIndex(([k])=>k===preferred);
+  if(i>0)options.unshift(...options.splice(i,1));
+  const shortcuts=options.map(([k,label],n)=>btn(k,label,n===0?(k==='type'?'edit':'mic'):'',n===0?'primary':'secondary small'));
+  const note=text
+    ? '辨識時，瀏覽器可能將語音送至辨識服務。'
+    : '這個瀏覽器無法直接辨識。可用手機英文鍵盤上的麥克風聽寫，或改用 Safari、Chrome 開啟。';
+  return `<div id="micOptions">
+    ${failed&&text&&mic&&!s.tryRecognitionOnly?`<p class="reason">沒聽完整？按「只辨識」再說一次，讓辨識功能單獨使用麥克風。</p>`:''}
+    <p class="fine">${note}</p>
+    <div class="actions micActions">${shortcuts.join('')}</div>
+    <div class="actions micLinks">
+      ${mic||text?btn('type',isTalk?'打字回答':'鍵盤聽寫','edit','plain'):''}
+      ${s.drill?btn('respond','回去自己回答','chat','secondary small'):a&&!s.live?btn('next',s.index===s.items.length-1?'完成練習':'下一'+(s.scene?'輪':'句'),'check','secondary small'):''}
+    </div></div>`;
+}
 function drawPractice(){
   const s=session;
   if(!s)return;
@@ -92,8 +116,6 @@ function drawPractice(){
   const artIndex=s.scene?.art??SCENES.indexOf(s.scene);
   const total=s.live?5:s.items.length;
   const hidden=s.hidden&&!isTalk;
-  const canText=Voice.canTranscribe();
-  const canSpeak=Voice.canRecord()||canText&&prefs.transcribe;
   const last=s.index===s.items.length-1;
   const step=s.scene?'輪':'句';
   const tip=isTalk&&coaching(s.scene,s.index,a?.text);
@@ -118,6 +140,7 @@ function drawPractice(){
       <div class="actions playback">${listen(prompt,isTalk?'聽問題':'聽示範')}
         ${btn('slow','慢速','clock','secondary',prompt)}
         ${isTalk?'':btn('hide',hidden?'看英文':'遮住英文','eye','plain')}
+        ${btn('settings','換聲音','settings','plain')}
       </div>
       ${isTalk?`<details ${a&&!s.live?'open':''}><summary>${icon('bulb',18)}回答提示與示範</summary>
         <p>${esc(line.hint)}</p>
@@ -129,69 +152,68 @@ function drawPractice(){
       <div id="captureBox">
         ${a?`<div class="result"><strong>${a.typed?'我的文字回答':a.url?'我的錄音':'語音辨識結果'}</strong>${hidden?'':soundResult(a)}
           ${tip?`<p class="reason"><b>換個說法</b>　${esc(tip)}</p>`:''}
-          ${!hidden&&!isTalk&&a.text?compareSpeech(prompt,a.text):''}
-          ${!isTalk&&!a.text?'<p class="fine">先聽自己的錄音，再聽一次示範，留意哪個字念得最重。</p>':''}
+          ${!hidden&&!isTalk&&a.text&&!a.partial?compareSpeech(prompt,a.text):''}
+          ${!a.text&&!a.error?'<p class="fine">這次只錄音，沒有轉成文字。</p>':''}
           ${!isTalk?reviewControls(s,line,a):''}</div>`:''}
         ${s.live&&a&&!s.drill?liveButtons(s,a):''}
-        ${s.live&&!a&&!s.drill?'<p class="fine">可先開啟下方「語音轉文字」，或錄完後自行補上英文回答。</p>':''}
-        <div class="actions">
-          ${canSpeak?btn('record',a?'再錄一次':isTalk?'錄音回答':'開始錄音','mic','primary'):''}
-          ${isTalk?btn('type','打字回答','edit','plain'):''}
-          ${s.drill?btn('respond','回去自己回答','chat','secondary'):a&&!s.live?btn('next',last?'完成練習':'下一'+step,'check','secondary'):''}
-        </div>
-        <div id="error" role="status"></div>
-        ${canText?`<label class="choice"><input type="checkbox" id="voiceText" ${prefs.transcribe?'checked':''}> 語音轉文字${isTalk?'':'與逐字比對'}</label>
-          <p class="fine">開啟後瀏覽器可能會將語音送到辨識服務。錄音可回聽，離開練習即清除。</p>`
-          :`<p class="fine">${canSpeak?'這個瀏覽器只能錄音回放，無法轉成文字。':'此環境無法錄音，請用支援麥克風的瀏覽器開啟 HTTPS 網站。'}</p>`}
-        ${!canSpeak&&canText?'<p>這個瀏覽器只能使用語音轉文字。勾選後即可啟用麥克風。</p>':''}
+        <div id="error" role="alert"></div>
+        ${inputOptions(s,isTalk,a)}
       </div>
     </section>
     ${s.drill?'':s.live?(s.index&&!a?btn('chat-end','先結束，看前面幾輪的回饋','check','plain'):''):`<div class="row stepper">
       ${s.index?btn('prev','上一'+step,'left','plain'):'<span></span>'}
       ${!a?btn('skip',last?'結束練習':'先跳過這一'+step,'','plain'):''}
     </div>`}`;
-  const voiceText=$('#voiceText');
   if($('#transcript'))$('#transcript').oninput=e=>{a.text=e.target.value;};
-  if(voiceText)voiceText.onchange=()=>{
-    prefs.transcribe=voiceText.checked;
-    writeData(PREFS,prefs);
-    if(!Voice.canRecord())drawPractice();
-  };
-  $('audio')?.addEventListener('play',()=>{if(speech){speech=null;window.speechSynthesis?.cancel();speakingButton?.classList.remove('playing');speakingButton=null;}});
+  $('audio')?.addEventListener('play',stopNarration);
 }
-function beginRecording(){
+function beginRecording(mode){
   if(capture||!session)return;
   stopSounds();
   const box=$('#captureBox');
   const s=session;
   const index=s.index;
-  box.innerHTML=`<div class="actions"><b id="timer" role="status">正在開啟麥克風…</b>${btn('cancel','取消','','secondary')}</div>`;
+  const only=mode==='speech-only', transcribe=mode!=='record';
+  const verb=only?'辨識':'錄音';
+  box.innerHTML=`<div class="actions"><b id="micStatus" role="status">正在開啟麥克風…</b>${btn('cancel','取消','','secondary')}</div>`;
   for (const b of document.querySelectorAll('header button, main button:not(#captureBox button)'))b.disabled=true;
   function unlock(){for(const b of document.querySelectorAll('header button'))b.disabled=false;}
   const control=capture=Voice.start({
-    lang:prefs.lang,transcribe:prefs.transcribe&&Voice.canTranscribe(),
+    lang:prefs.lang,transcribe,recognitionOnly:only,
+    onStatus(message){
+      const status=$('#micStatus');
+      if(control===capture&&status)status.textContent=message;
+    },
+    onTranscript(text){
+      const preview=$('#liveWords');
+      if(control===capture&&preview)preview.textContent=text;
+    },
     onReady(){
       if(control!==capture)return;
-      box.innerHTML=`<div class="actions">${btn('stop','停止錄音','stop','primary filled')}<strong id="timer">錄音中　0 / 60 秒</strong>${btn('cancel','取消','','plain')}</div>`;
+      box.innerHTML=`<div class="listening"><p role="status" id="micStatus">${transcribe?'請開始說英文。':'正在錄音，不會轉成文字。'}</p>
+        <p id="liveWords" lang="en" dir="auto"></p></div>
+        <div class="actions">${btn('stop','停止'+verb,'stop','primary filled')}<strong id="timer">0 / 60 秒</strong>${btn('cancel','取消','','plain')}</div>`;
+      box.scrollIntoView({block:'nearest'});
       const start=Date.now();
       clock=setInterval(()=>{
         const t=$('#timer');
-        if(t) t.textContent='錄音中　'+Math.min(60,Math.floor((Date.now()-start)/1000))+' / 60 秒';
+        if(t) t.textContent=Math.min(60,Math.floor((Date.now()-start)/1000))+' / 60 秒';
       },500);
     },
-    onDone({blob,text,error,seconds}){
+    onDone({blob,text,error,seconds,partial}){
       if(capture!==control || s!==session)return;
       clearInterval(clock);
       capture=null;
       unlock();
       const old=s.drill?s.drillAnswer:s.answers[index];
       if(old?.url)URL.revokeObjectURL(old.url);
-      const answer={url:blob?URL.createObjectURL(blob):'',text,error,seconds};
+      const answer={url:blob?URL.createObjectURL(blob):'',text,error,seconds,partial,transcribed:transcribe};
       if(s.drill)s.drillAnswer=answer;
       else s.answers[index]=answer;
+      s.tryRecognitionOnly=false;
       s.hidden=false;
       recordPractice(s.kind,seconds);
-      rememberAttempt(s,answer);
+      if(!partial)rememberAttempt(s,answer);
       drawPractice();
       $('.result')?.scrollIntoView({block:'nearest'});
     },
@@ -199,8 +221,9 @@ function beginRecording(){
       if(capture!==control)return;
       clearInterval(clock);
       capture=null;
+      s.tryRecognitionOnly=transcribe&&!only;
       unlock();drawPractice();
-      $('#error').textContent=msg;
+      $('#error').textContent=msg+(transcribe&&!only?' 可改按「只辨識」再說一次。':only?' 也可以用英文鍵盤聽寫。':'');
       $('#error').scrollIntoView({block:'nearest'});
     }
   });
@@ -211,7 +234,10 @@ function practiceAction(action,value){
   if(!s||s.busy)return;
   if(action==='stop'){
     clearInterval(clock);
-    $('#captureBox').innerHTML='<p role="status">正在整理錄音…</p>';
+    const box=$('#captureBox');
+    if(!capture||!box)return;
+    const preview=$('#liveWords')?.textContent;
+    box.innerHTML=`<p role="status">正在整理結果…</p><p lang="en" id="liveWords">${esc(preview)}</p>${btn('cancel','取消','','plain')}`;
     capture?.stop();
   }
   if(action==='cancel'){
@@ -227,24 +253,27 @@ function practiceAction(action,value){
     drawPractice();
     window.scrollTo(0,0);
   }
-  if(action==='record')beginRecording();
+  if(['record','recognize','speech-only'].includes(action))beginRecording(action);
   if(action==='hide'){s.hidden=!s.hidden;drawPractice();}
   if(action==='type'){
     stopSounds();
-    const previous=s.answers[s.index];
-    $('#captureBox').innerHTML=`<label>先打下你想說的英文<textarea id="typed" rows="3" maxlength="800" lang="en">${previous?.typed?esc(previous.text):''}</textarea></label>
+    const previous=s.drill?s.drillAnswer:s.answers[s.index];
+    $('#captureBox').innerHTML=`<p class="fine">可切換到英文鍵盤，按鍵盤上的麥克風聽寫。鍵盤可能使用自己的辨識服務。</p><label>先打下你想說的英文<textarea id="typed" rows="3" maxlength="800" lang="en">${previous?.typed?esc(previous.text):''}</textarea></label>
       <div class="actions">${btn('answer','確認回答','check','primary')}${btn('cancel','取消','','plain')}</div><p class="fine">打字可預演對話，不計入口說次數。</p>`;
     $('#typed').focus();
   }
   if(action==='answer'){
     const text=$('#typed').value.trim();
     if(!/[a-z]/i.test(text))return showToast('請先用英文回答。');
-    const old=s.answers[s.index];
+    const old=s.drill?s.drillAnswer:s.answers[s.index];
     if(old?.url) URL.revokeObjectURL(old.url);
-    s.answers[s.index]={typed:true,text};
+    if(s.drill)s.drillAnswer={typed:true,text};
+    else s.answers[s.index]={typed:true,text};
+    s.hidden=false;
     drawPractice();
   }
   if(['prev','next','skip','again'].includes(action)){
+    s.tryRecognitionOnly=false;
     if(action==='again'){s.index=0;s.summary=false;}
     else if(action==='prev')s.index=Math.max(0,s.index-1);
     else if(s.index+1<s.items.length)s.index++;
@@ -285,6 +314,6 @@ function drawSummary(){
     <div class="actions">${s.live?`<a class="secondary" href="#${esc(s.from)}">再聊一次</a>`:btn('again','從頭複習','retry','secondary')}<a class="primary" href="#${s.scene?'scenes':'talk/day'}">${s.scene?'其他情境':'和朋友聊今天'}</a></div>`;
   document.querySelectorAll('audio').forEach(audio=>audio.onplay=()=>{
     document.querySelectorAll('audio').forEach(a=>{if(a!==audio)a.pause();});
-    if(speech){speech=null;window.speechSynthesis.cancel();speakingButton?.classList.remove('playing');speakingButton=null;}
+    stopNarration();
   });
 }
