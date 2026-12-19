@@ -72,7 +72,7 @@ node server.js
 
 1. 既有 Render 服務若連結此專案的 `main` 分支，確認自動部署已開啟或手動部署最新版本。
 2. 若要建立服務，請把 Web Service 指向此專案，根目錄設為 `server/`。無外部依賴，啟動指令為 `node server.js`。
-3. 設定後端環境變數 `ANTHROPIC_API_KEY`。可透過 `ANTHROPIC_MODEL` 指定有權使用且支援工具呼叫的模型。
+3. 設定後端環境變數 `ANTHROPIC_API_KEY`。可透過 `ANTHROPIC_MODEL` 指定有權使用且支援工具呼叫的模型。若留空或仍指定已退役的 Sonnet 4.5，改用 `claude-sonnet-4-6`。上游錯誤的 `reason` 只提供類別，不傳回原始錯誤或設定內容。
 4. 檢查 `/api/health`，確認 `conversation` 和 `hasApiKey` 兩項均為 true。GitHub Pages 只能發布靜態前端，需要另行部署 Node.js 服務。
 5. 前端原本使用 `https://english-diary.onrender.com`。若更換後端，請一併更新網站內文法、口說與設定頁用到的網址和服務說明，並確認新的服務只受理允許的前端來源。
 

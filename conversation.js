@@ -40,10 +40,22 @@ async function turnFor(live,finish=false){
   if(live.cloud){
     const ctrl=pendingChat=new AbortController();
     const timer=setTimeout(()=>ctrl.abort(),30000);
+    let problem='無法連上 AI 服務。';
     try{
       const response=await fetch(talkEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify(body),credentials:'omit',redirect:'error',signal:ctrl.signal});
-      if(!response.ok) throw Error('unavailable');
+      if(!response.ok) {
+        const detail=await response.json().catch(()=>null);
+        const reasons=new Map([
+          ['auth','網站的 AI 服務驗證失敗。'],['permission','網站尚未取得 AI 模型使用權。'],
+          ['billing','網站的 AI 額度或付款設定需要確認。'],['model','網站設定的 AI 模型已無法使用。'],
+          ['format','AI 回覆格式不符。'],['timeout','AI 回覆逾時。'],['busy','AI 服務忙碌中。'],
+          ['request','AI 服務無法處理本次內容。']
+        ]);
+        problem=reasons.get(detail?.reason)||({429:'已達每小時練習上限。',503:'AI 服務暫時未開放。',400:'請確認對話文字長度。'})[response.status]||'這次未取得 AI 回覆。';
+        throw Error('unavailable');
+      }
+      problem='AI 回覆格式不符。';
       const result=await response.json();
       if(pendingChat!==ctrl)return null;
       if(!validTalk(result,live.history,finish))throw Error('malformed');
@@ -51,7 +63,7 @@ async function turnFor(live,finish=false){
     }catch{
       if(pendingChat!==ctrl)return null;
       live.cloud=false;
-      live.notice='這次未取得 AI 回覆，已改用本機引導，後續回答不再送出。';
+      live.notice=(ctrl.signal.aborted?'已停止等候 AI 回覆。':problem)+'已改用本機引導，後續回答不再送出。';
     }finally{
       clearTimeout(timer);
       if(pendingChat===ctrl)pendingChat=null;
