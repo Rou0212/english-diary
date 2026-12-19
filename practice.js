@@ -14,18 +14,18 @@ function cancelCapture(){
   capture=null;
 }
 function startTalk(id,entryId){
-  const scene=SCENES.find(s=>s.id===id);
+  const scene=getScene(id);
   const entry = id==='day' && getEntries().find(e=>e.id===entryId);
   startSession(scene.turns,{label:scene.title,kind:'talk',scene,entry});
 }
-function startSession(items,{label,kind='line',scene=null,start=0,hidden=false,entry=null}){
+function startSession(items,{label,kind='line',scene=null,start=0,hidden=false,entry=null,live=null}){
   if(!items.length)return;
   finishSession();
   let from=location.hash.slice(1)||'home';
   if(kind==='daily') from='home';
-  else if(kind==='talk') from=entry?'entry/'+entry.id:'scenes';
+  else if(kind==='talk') from=entry?'entry/'+entry.id:scene.id.startsWith('d-')?'home':'scenes';
   else history.pushState(null,'','#practice');
-  session={items,label,kind,scene,index:start,hidden,answers:[],from,hideOnNext:hidden,summary:false,entry};
+  session={items,label,kind,scene,index:start,hidden,answers:[],from,hideOnNext:hidden,summary:false,entry,live};
   drawPractice();
   window.scrollTo(0,0);
 }
@@ -89,7 +89,8 @@ function drawPractice(){
   const prompt=isTalk?line.q:s.drill?line.sample:line.en;
   const translation=s.drill?'':line.zh;
   const prev=s.entry||getEntries()[0];
-  const artIndex=SCENES.indexOf(s.scene);
+  const artIndex=s.scene?.art??SCENES.indexOf(s.scene);
+  const total=s.live?5:s.items.length;
   const hidden=s.hidden&&!isTalk;
   const canText=Voice.canTranscribe();
   const canSpeak=Voice.canRecord()||canText&&prefs.transcribe;
@@ -99,13 +100,15 @@ function drawPractice(){
   main.innerHTML=`
     <div class="row">
       ${back(s.from,'返回')}
-      <span class="meta">${s.index+1} / ${s.items.length} ${step}</span>
+      <span class="meta">${s.index+1} / ${total} ${step}</span>
     </div>
     <div class="row sceneHeading">
       <div><h1>${esc(s.label)}</h1>${isTalk?'<p>'+esc(s.scene.goal)+'</p>':s.drill?'<p>先照著範例說一遍，再回到原來的問題。</p>':''}</div>
       ${isTalk?`<div class="thumb"><div class="art a${artIndex}"></div></div>`:''}
     </div>
-    <div class="progress"><div style="width:${(s.index+1)/s.items.length*100}%"></div></div>
+    <div class="progress"><div style="width:${(s.index+1)/total*100}%"></div></div>
+    ${s.live?.notice?`<p role="status" class="reason">${esc(s.live.notice)}</p>`:''}
+    ${s.live&&s.index&&!s.drill?`<p class="lastReply" lang="en">${esc(s.live.history.at(-1).answer)}</p>`:''}
     <section class="paper practice">
       <div class="row"><span class="kicker">${icon(isTalk?'chat':'volume',19)}${isTalk?esc(s.scene.role):s.drill?'範例跟讀':line.original?'參考修正版':'聽完後，換你說說看'}</span>
         ${hidden?'':favorite(prompt,translation)}</div>
@@ -116,7 +119,7 @@ function drawPractice(){
         ${btn('slow','慢速','clock','secondary',prompt)}
         ${isTalk?'':btn('hide',hidden?'看英文':'遮住英文','eye','plain')}
       </div>
-      ${isTalk?`<details ${a?'open':''}><summary>${icon('bulb',18)}回答提示與示範</summary>
+      ${isTalk?`<details ${a&&!s.live?'open':''}><summary>${icon('bulb',18)}回答提示與示範</summary>
         <p>${esc(line.hint)}</p>
         ${s.scene.id==='day'&&prev&&s.index===0?`<p class="fine">試著用 ${esc(prev.date)} 的日記回答</p><p lang="en">${esc(linesForEntry(prev)[0]?.en||'')}</p>`:''}
         <div class="row"><strong lang="en">${esc(line.sample)}</strong><div class="actions">${listen(line.sample,'','square')}${favorite(line.sample)}</div></div>
@@ -127,11 +130,14 @@ function drawPractice(){
         ${a?`<div class="result"><strong>${a.typed?'我的文字回答':a.url?'我的錄音':'語音辨識結果'}</strong>${hidden?'':soundResult(a)}
           ${tip?`<p class="reason"><b>換個說法</b>　${esc(tip)}</p>`:''}
           ${!hidden&&!isTalk&&a.text?compareSpeech(prompt,a.text):''}
-          ${!isTalk&&!a.text?'<p class="fine">先聽自己的錄音，再聽一次示範，留意哪個字念得最重。</p>':''}</div>`:''}
+          ${!isTalk&&!a.text?'<p class="fine">先聽自己的錄音，再聽一次示範，留意哪個字念得最重。</p>':''}
+          ${!isTalk?reviewControls(s,line,a):''}</div>`:''}
+        ${s.live&&a&&!s.drill?liveButtons(s,a):''}
+        ${s.live&&!a&&!s.drill?'<p class="fine">可先開啟下方「語音轉文字」，或錄完後自行補上英文回答。</p>':''}
         <div class="actions">
           ${canSpeak?btn('record',a?'再錄一次':isTalk?'錄音回答':'開始錄音','mic','primary'):''}
           ${isTalk?btn('type','打字回答','edit','plain'):''}
-          ${s.drill?btn('respond','回去自己回答','chat','secondary'):a?btn('next',last?'完成練習':'下一'+step,'check','secondary'):''}
+          ${s.drill?btn('respond','回去自己回答','chat','secondary'):a&&!s.live?btn('next',last?'完成練習':'下一'+step,'check','secondary'):''}
         </div>
         <div id="error" role="status"></div>
         ${canText?`<label class="choice"><input type="checkbox" id="voiceText" ${prefs.transcribe?'checked':''}> 語音轉文字${isTalk?'':'與逐字比對'}</label>
@@ -140,11 +146,12 @@ function drawPractice(){
         ${!canSpeak&&canText?'<p>這個瀏覽器只能使用語音轉文字。勾選後即可啟用麥克風。</p>':''}
       </div>
     </section>
-    ${s.drill?'':`<div class="row stepper">
+    ${s.drill?'':s.live?(s.index&&!a?btn('chat-end','先結束，看前面幾輪的回饋','check','plain'):''):`<div class="row stepper">
       ${s.index?btn('prev','上一'+step,'left','plain'):'<span></span>'}
       ${!a?btn('skip',last?'結束練習':'先跳過這一'+step,'','plain'):''}
     </div>`}`;
   const voiceText=$('#voiceText');
+  if($('#transcript'))$('#transcript').oninput=e=>{a.text=e.target.value;};
   if(voiceText)voiceText.onchange=()=>{
     prefs.transcribe=voiceText.checked;
     writeData(PREFS,prefs);
@@ -184,6 +191,7 @@ function beginRecording(){
       else s.answers[index]=answer;
       s.hidden=false;
       recordPractice(s.kind,seconds);
+      rememberAttempt(s,answer);
       drawPractice();
       $('.result')?.scrollIntoView({block:'nearest'});
     },
@@ -200,7 +208,7 @@ function beginRecording(){
 }
 function practiceAction(action,value){
   const s=session;
-  if(!s)return;
+  if(!s||s.busy)return;
   if(action==='stop'){
     clearInterval(clock);
     $('#captureBox').innerHTML='<p role="status">正在整理錄音…</p>';
@@ -242,7 +250,10 @@ function practiceAction(action,value){
     else if(s.index+1<s.items.length)s.index++;
     else{
       s.summary=true;
-      if(s.scene && s.items.every((_,i)=>s.answers[i]&&!s.answers[i].typed))recordPractice('scene',0,s.scene.id);
+      if(s.scene && s.items.every((_,i)=>s.answers[i]&&!s.answers[i].typed)){
+        recordPractice('scene',0,s.scene.id);
+        s.upgrade=suggestProgress(s.scene);
+      }
     }
     s.hidden=s.hideOnNext&&!s.answers[s.index];
     drawPractice();
@@ -261,15 +272,17 @@ function drawSummary(){
   const done=s.answers.filter(Boolean).length, recordings=s.answers.filter(a=>a&&!a.typed).length;
   main.innerHTML=`${back(s.from,'返回')}
     <h1>${esc(s.label)} · 練習回顧</h1>
+    ${s.upgrade?`<p class="reason">${esc(s.upgrade)}</p>`:''}
     <p class="sub">共 ${s.items.length} 題，開口 ${recordings} 題，打字 ${done-recordings} 題，跳過 ${s.items.length-done} 題。離開練習後，錄音與回答會清除。</p>
+    ${finalFeedback(s)}
     ${s.items.map((line,i)=>{
       const a=s.answers[i],prompt=line.en||line.q;
       return `<article class="paper"><div class="row"><h3 lang="en">${esc(prompt)}</h3>${listen(prompt,'','square')}</div>
         ${a?soundResult(a):'<p>這一題還沒練習。</p>'}
         ${line.sample?`<p class="fine">參考回答</p><div class="row"><span lang="en">${esc(line.sample)}</span>${favorite(line.sample)}</div>`:''}
-        ${btn('redo','回到這題','retry','plain',i)}</article>`;
+        ${s.live?'':btn('redo','回到這題','retry','plain',i)}</article>`;
     }).join('')}
-    <div class="actions">${btn('again','從頭複習','retry','secondary')}<a class="primary" href="#${s.scene?'scenes':'talk/day'}">${s.scene?'其他情境':'和朋友聊今天'}</a></div>`;
+    <div class="actions">${s.live?`<a class="secondary" href="#${esc(s.from)}">再聊一次</a>`:btn('again','從頭複習','retry','secondary')}<a class="primary" href="#${s.scene?'scenes':'talk/day'}">${s.scene?'其他情境':'和朋友聊今天'}</a></div>`;
   document.querySelectorAll('audio').forEach(audio=>audio.onplay=()=>{
     document.querySelectorAll('audio').forEach(a=>{if(a!==audio)a.pause();});
     if(speech){speech=null;window.speechSynthesis.cancel();speakingButton?.classList.remove('playing');speakingButton=null;}

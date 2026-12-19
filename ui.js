@@ -107,6 +107,9 @@ function settings(){
   dialog.innerHTML=`<div class="row"><h2 id="prefHeading">練習設定</h2>${btn('close','','close','square','','關閉')}</div>
     <label>示範口音<select id="accent"><option value="en-US">美式英文</option><option value="en-GB">英式英文</option></select></label>
     <p class="fine">朗讀使用裝置可用的英文語音。若沒有指定口音，瀏覽器可能改用預設聲音。</p>
+    <label>口說難度<select id="prefLevel">${levelOptions(progress().level)}</select></label>
+    <label class="choice"><input id="autoLevel" type="checkbox" ${progress().auto?'checked':''}> 逐步提高難度</label>
+    <p class="fine">每完整錄完 3 組不同的當級每日挑戰或本週情境，下一組提高一級，最高 C1。這是課程進度，不代表能力檢定結果。經典情境保留原難度。</p>
     <label class="choice"><input type="checkbox" id="transcribe" ${prefs.transcribe?'checked':''} ${Voice.canTranscribe()?'':'disabled'}> 語音轉文字</label>
     <p class="fine">${Voice.canTranscribe()?'開啟後，瀏覽器可能把語音傳給語音辨識服務，提供逐字比對。':'此瀏覽器不支援語音辨識。'}本站不保存錄音，離開本次練習就會清除。</p>
     <label class="choice"><input type="checkbox" id="online" ${prefs.online?'checked':''}> AI 文法檢查</label>

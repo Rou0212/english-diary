@@ -235,3 +235,71 @@ body,html{scroll-padding-bottom:90px}
   .heroArt{width:62%}
 }
 @media(prefers-reduced-motion: reduce){*{transition:none!important}}
+.challenge{background:#fff6e4;border:1px solid #f1d5ab;margin:20px 0;padding:19px 27px}
+.challenge .kicker{color:#9f420f}
+.challenge h3:not(:first-child){margin-top:5px;font-size:1.36rem}
+.challenge p{color:#705943;margin:2px 0 0}
+.shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.shortcuts a{display:flex;align-items:center;gap:13px;background:white;padding:17px 20px;border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow)}
+.shortcuts a:hover{border-color:#d4814d}
+.shortcuts a>span{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;color:#1f6c60;background:#def3ea}
+.shortcuts a:nth-child(2)>span{color:#8f4019;background:var(--tint)}
+.shortcuts a:nth-child(3)>span{color:#694f88;background:#f2ecfc}
+.shortcuts small{display:block;font-size:.89rem;color:var(--muted)}
+.shortcuts a>svg{margin-left:auto;color:#98674f}
+.weekly{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.weekly .picture{aspect-ratio:1.73}
+.weekly .art{top:48%}
+.weekly .caption{padding:14px}
+.weekly h3{font-size:1.08rem}
+.weekly .launch{display:none}
+#difficulty{width:auto;margin:0;padding:8px 10px;color:var(--ink);font-weight:600;border-radius:10px}
+.classic{margin:12px 0;color:var(--dark)}
+.chatSetup{margin:20px auto}
+.chatSetup .actions{margin-bottom:20px}
+.chatSetup .primary{margin:20px 0 3px}
+.chatReplies{margin-bottom:13px}
+.chatReplies textarea{margin-bottom:8px}
+.chatReplies .fine{margin-bottom:16px}
+#liveError,#chatError{color:#a53524}
+.lastReply{padding:11px 18px;border-radius:18px 18px 4px 18px;background:#e5f2e9;color:#305648;width:fit-content;max-width:88%;margin:0 0 18px auto}
+.correction{border-top:1px solid var(--line);margin-top:15px;padding:14px 0 0;overflow-wrap:anywhere}
+.correction .row{margin:4px 0 12px}
+.reviewControls{border-top:1px solid var(--line);padding-top:4px;margin-top:8px}
+.reviewControls .plain{color:var(--dark);padding:0}
+.reviewControls .actions{gap:16px}
+.chatSetup label{overflow-wrap:anywhere}
+.chatSetup select{min-width:0;text-overflow:ellipsis}
+@media(max-width:990px){
+  .shortcuts a{padding:14px;gap:10px}
+  .shortcuts a>svg{display:none}
+  .weekly{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:740px){
+  .shortcuts{gap:9px}
+  .shortcuts a{flex-direction:column;gap:6px;text-align:center;font-size:.94rem;padding:12px 4px}
+  .shortcuts a>span{width:36px;height:36px;border-radius:11px}
+  .shortcuts small{font-size:.81rem;line-height:1.35;margin:4px auto;max-width:8em}
+  .shortcuts a:not(:last-child) small{display:none}
+  .shortcuts a:last-child small{margin:0}
+  .shortcuts a:last-child{position:relative}
+  .shortcuts a:last-child:has(small){padding-bottom:4px}
+  .challenge{padding:17px 18px;margin:15px 0;gap:12px}
+  .challenge p{font-size:.94rem}
+  .challenge h3:not(:first-child){font-size:1.16rem}
+  .challenge .primary{padding-inline:14px}
+  .weekly{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .weekly .caption{padding:12px}
+  .weekly h3{font-size:1rem}
+  #difficulty{font-size:.91rem;padding:8px 6px}
+  .heading .fine{font-size:.83rem}
+}
+@media(max-width:480px){
+  .challenge{align-items:flex-start;flex-direction:column}
+  .challenge .primary{width:100%;min-height:40px;padding:8px 12px}
+  .shortcuts{gap:7px}
+  .shortcuts a{font-size:clamp(.78rem,3.75vw,.95rem);line-height:1.4}
+  .shortcuts a:last-child small{font-size:.77rem}
+  .chatReplies .actions{flex-wrap:wrap}
+  .chatReplies .actions button{padding:10px;font-size:.92rem}
+}

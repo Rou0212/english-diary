@@ -140,7 +140,7 @@ function detail(id){
     <div class="row"><span class="meta">${esc(e.date)}　${moodLabel(e.mood)}</span><a class="plain" href="#write/${esc(id)}">${icon('edit',18)}編輯</a></div>
     <h1>${esc(e.title || '無標題')}</h1>
     <p class="original" lang="en">${esc(e.content)}</p>
-    <div class="actions">${btn('use-entry','逐句跟讀','mic','primary',id)}${listen(e.content,'朗讀全文')}<a href="#talk/day/${esc(id)}" class="secondary">${icon('chat')}聊聊這一天</a></div>
+    <div class="actions"><a href="#chat/diary/${esc(id)}" class="primary">${icon('chat')}日記延伸對話</a>${btn('use-entry','逐句跟讀','mic','secondary',id)}${listen(e.content,'朗讀全文')}<a href="#talk/day/${esc(id)}" class="plain">${icon('chat')}固定問答</a></div>
     </section>
     ${suggestions(checkInfo(e))}
     ${lines.length?heading('挑一句練口說')+lines.map((l,i)=>`<section class="paper saved row">
@@ -150,8 +150,9 @@ function detail(id){
     ${btn('remove','刪除日記','bin','plain danger')}`;
   document.querySelectorAll('[data-do="line"]').forEach(b=>b.onclick=()=>practiceSentences(e,Number(b.dataset.val)));
   $('[data-do="remove"]').onclick=()=>{
-    if(!confirm('確定刪除這篇日記和它的草稿嗎？已收藏的句子會保留。'))return;
+    if(!confirm('確定刪除這篇日記和它的草稿嗎？另外收藏或排入複習的句子仍可能保留。'))return;
     if(!saveEntries(loadEntries().filter(x=>x.id!==id)))return;
+    writeData(recallKey,reviews().filter(r=>r.source!==id));
     try{localStorage.removeItem('englishDiary_draft_v1_'+id);}catch{}
     location.hash='journal';
   };

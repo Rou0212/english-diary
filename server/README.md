@@ -1,23 +1,45 @@
-# 英語日記本 — AI 文法校正後端
+# 英語日記本的 AI 文法與口說服務
 
-這是「英語日記本」網站的後端服務。它唯一的工作是安全地保管你的 Anthropic（Claude）API 金鑰，並代替前端呼叫 Claude API 做文法校正，金鑰**不會**出現在瀏覽器或前端程式碼中。
+後端使用原有的 Anthropic（Claude）金鑰處理日記批改、自由對話、日記追問及口說回顧。只有 AI 功能會向 Claude 送出文字，會依伺服器帳戶用量計費。金鑰只放在後端環境變數，請勿寫進前端或提交至 Git。
 
 ## 本機執行
 
-這支後端只用 Node.js 內建模組（http / fs / path），**不需要 `npm install`**，有 Node 18 以上就能直接跑：
+需要 Node.js 18 以上，無需安裝套件。若要使用線上服務，先在執行環境設定 `ANTHROPIC_API_KEY`。只測試本機功能時不用設定金鑰。
 
 ```bash
 cd server
-cp .env.example .env
-# 編輯 .env，填入 ANTHROPIC_API_KEY=sk-ant-...
 node server.js
-# 或： npm start
 ```
 
-啟動後伺服器會在 `http://localhost:3000` 提供：
+啟動後伺服器在 `http://localhost:3000` 提供以下服務。
 
-- `GET /api/health` — 健康檢查，回傳是否已設定金鑰
-- `POST /api/check-grammar` — 文法校正主要 API
+- `GET /api/health` 健康檢查。`conversation: true` 代表支援對話，`hasApiKey: true` 代表已設定金鑰，無法保證餘額、模型權限或上游連線可用。健康檢查不會呼叫模型。
+- `POST /api/check-grammar` 提供文法校正。
+- `POST /api/conversation` 產生一輪問題或給出結束回饋。
+
+## 口說對話
+
+使用 `Content-Type: application/json`。每次請求只呼叫一次模型，伺服器不會自動重試。以下例子會追問使用者買的帽子。
+
+```json
+{
+  "mode": "diary",
+  "level": "A2",
+  "topic": "",
+  "diary": "I went shopping with my friends.",
+  "history": [{"q":"What did you buy?", "answer":"I buy a purple hat."}],
+  "finish": false
+}
+```
+
+- `mode` 為 `free` 時，`topic` 必填，最多 300 字，`diary` 留空或省略。選擇 `diary` 時必須提供最多 2,000 字的日記片段。
+- `level` 可用 A1、A2、B1、B2、C1。首輪傳 `history: []`，之後逐輪加入問答，最多 6 組。每組問題最多 500 字，答案最多 800 字。長度依 JavaScript 字串長度計算。
+- `finish: false` 回傳英文問題 `q`、繁中翻譯 `zh`、句型引導 `hint`、示範回答 `sample` 及口說技巧 `tip`。
+- `finish: true` 至少要有一輪問答。回傳繁中回顧 `feedback` 及 0 至 3 筆 `corrections`，欄位為 `original`、`corrected`、`explanation`、`natural`。原句必須能對應到學習者的實際回答。無法根據文字評估真實發音。
+
+只會轉送上述的練習文字，不傳音檔。這支程式不持久儲存日記或問答，不將金鑰、原文或模型錯誤內容寫入日誌。若瀏覽器有開啟語音轉文字，辨識服務可能另行處理聲音。
+
+## 文法檢查
 
 `POST /api/check-grammar` 的請求格式：
 
@@ -46,34 +68,19 @@ node server.js
 }
 ```
 
-## 部署到雲端（三選一）
+## 部署
 
-### 選項一：Render / Railway（最簡單，推薦）
+1. 既有 Render 服務若連結此專案的 `main` 分支，確認自動部署已開啟或手動部署最新版本。
+2. 若要建立服務，請把 Web Service 指向此專案，根目錄設為 `server/`。無外部依賴，啟動指令為 `node server.js`。
+3. 設定後端環境變數 `ANTHROPIC_API_KEY`。可透過 `ANTHROPIC_MODEL` 指定有權使用且支援工具呼叫的模型。
+4. 檢查 `/api/health`，確認 `conversation` 和 `hasApiKey` 兩項均為 true。GitHub Pages 只能發布靜態前端，需要另行部署 Node.js 服務。
+5. 前端原本使用 `https://english-diary.onrender.com`。若更換後端，請一併更新網站內文法、口說與設定頁用到的網址和服務說明，並確認新的服務只受理允許的前端來源。
 
-1. 把 `server/` 資料夾推到一個 Git repo
-2. 在 Render 或 Railway 建立新的 Web Service，指到這個 repo
-3. Build command：可留空（沒有依賴套件）；Start command：`node server.js`
-4. 在該平台的「Environment Variables」設定 `ANTHROPIC_API_KEY`
-5. 部署完成後會拿到一個網址，例如 `https://your-app.onrender.com`
-6. 把這個網址填入前端 `grammar.js` 的 `endpoint` 並加上 `/api/check-grammar`（見下方「前端設定」）
+預設只做本機文法檢查，且只涵蓋部分句型。在「練習設定」開啟「AI 文法檢查」並儲存後，按「檢查英文」才會送出標題、心情和內文。若內容超過 4,000 字、後端超時或回覆無法對應到原句，介面會說明原因並改用本機規則。
 
-### 選項二：自己的主機 / VPS
+## 設定及限制
 
-用 `pm2`、`systemd` 或 Docker 常駐執行 `npm start`，並在主機的環境變數或 `.env` 檔設定金鑰。建議在前面加 Nginx 做 HTTPS。
-
-### 選項三：Serverless（Vercel Functions / Cloudflare Workers）
-
-若你偏好 serverless 部署方式，需要把 `server.js` 的邏輯改寫成對應平台的函式格式（例如 Vercel 的 `/api/check-grammar.js`）。如果你決定走這個方向，跟我說一聲，我可以另外幫你產生對應版本的程式碼。
-
-## 前端設定
-
-前端在 `grammar.js` 中設定完整的 `endpoint`，例如 `https://your-app.onrender.com/api/check-grammar`。如果更換後端，請一併更新 `ui.js` 中的服務說明。
-
-預設只做本機檢查，且只涵蓋部分句型。在「練習設定」開啟「AI 文法檢查」並儲存後，按「檢查英文」才會送出標題、心情和內文。若內容超過 4,000 字、後端超時或回覆無法對應到原句，介面會說明原因並改用本機規則。
-
-## 安全性注意事項
-
-- 請將 `.env` 放在非公開目錄，勿提交金鑰，也不要在靜態網站目錄存放任何機密
-- 上線後建議把 `ALLOWED_ORIGIN` 設成你自己的網站網域，避免其他網站盜用你的 API 額度
-- 內建有簡易的每 IP 每小時流量限制（`RATE_LIMIT_MAX`），可依需求調整
-- 之後要加上發音評測 API，也建議用同樣的模式：在這支後端新增 `/api/pronunciation-check` 端點，金鑰一樣只放在伺服器端
+- 瀏覽器來源預設為 `https://rou0212.github.io`。可在 `ALLOWED_ORIGIN` 設定以逗號分隔的完整來源（不含路徑），例如 `https://rou0212.github.io,http://localhost:8080`。不開放萬用字元或 `file://`。無 Origin 的 AI 請求限由本機迴圈位址直接送出。
+- 文法與對話共用每小時次數上限。每個連線來源位址預設 30 次（`RATE_LIMIT_MAX`），整個程序預設 60 次（`GLOBAL_AI_LIMIT`）。反向代理可能讓多位使用者共用相同限制。此限制保存在記憶體，重啟後會清空，不同程序各自計算。來源檢查不能替代身分驗證，請另在供應商端管理費用上限。
+- 服務拒絕不符來源（403）、輸入過長或無效（400、413、415）或超過用量（429）的請求。沒有設定金鑰時回應 503，模型錯誤或內容不符規格時回應 502。等候模型最多 14 秒（文法）或 18 秒（對話），逾時回應 504。
+- 在專案根目錄執行 `node --test tests/conversation.test.cjs` 進行本機測試。測試使用替代模型回覆與暫時的本機連接埠，不需要 API 金鑰，不會送出實際日記或產生模型費用。
