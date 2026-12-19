@@ -1,0 +1,277 @@
+'use strict';
+let session=null, capture=null, clock=null;
+function finishSession(){
+  cancelCapture();
+  stopSounds();
+  for(const a of session?.answers||[]) if(a?.url) URL.revokeObjectURL(a.url);
+  if(session?.drillAnswer?.url)URL.revokeObjectURL(session.drillAnswer.url);
+  session=null;
+}
+function cancelCapture(){
+  for(const b of document.querySelectorAll("header button"))b.disabled=false;
+  clearInterval(clock);
+  capture?.cancel();
+  capture=null;
+}
+function startTalk(id,entryId){
+  const scene=SCENES.find(s=>s.id===id);
+  const entry = id==='day' && getEntries().find(e=>e.id===entryId);
+  startSession(scene.turns,{label:scene.title,kind:'talk',scene,entry});
+}
+function startSession(items,{label,kind='line',scene=null,start=0,hidden=false,entry=null}){
+  if(!items.length)return;
+  finishSession();
+  let from=location.hash.slice(1)||'home';
+  if(kind==='daily') from='home';
+  else if(kind==='talk') from=entry?'entry/'+entry.id:'scenes';
+  else history.pushState(null,'','#practice');
+  session={items,label,kind,scene,index:start,hidden,answers:[],from,hideOnNext:hidden,summary:false,entry};
+  drawPractice();
+  window.scrollTo(0,0);
+}
+function compareSpeech(en,text){
+  const tokens=tokenizeSentence(en),spoken=tokenizeSentence(text);
+  if (!tokens.length || !spoken.length) return '';
+  const ops=computeWordDiff(tokens,spoken);
+  const extras=ops.filter(op=>op.type==='extra').map(op=>op.word);
+  const misses=ops.filter(op=>op.type==='missing');
+  return `<div class="diff">
+    <strong>${misses.length?'點底線單字，放慢聽一次':'原句中的字都有辨識到'}</strong>
+    <div lang="en">${ops.map(o=>o.type==='extra'?'':o.type==='match'?esc(o.word):btn('slow',o.word,'','missing',o.word)).join(' ')}</div>
+    ${extras.length?'<p>另外辨識到 '+esc(extras.join(' · '))+'</p>':''}
+    <p class="fine">這裡比對的是文字，口音、縮寫或背景聲都可能影響辨識結果。</p>
+  </div>`;
+}
+function soundResult(a){
+  return `${a.url?`<audio aria-label="回聽我的錄音" preload="metadata" controls src="${esc(a.url)}"></audio>`:''}
+    ${a.text?`<p class="heard" lang="en">${esc(a.text)}</p>`:''}
+    ${a.error?`<p class="fine">${esc(a.error)}</p>`:''}`;
+}
+// Use optional transcript cues to suggest one improvement, never grade a free answer.
+function coaching(scene,index,text){
+  if(!text) return '';
+  const words=tokenizeSentence(text);
+  const cue={
+    cafe:[
+      [/\b(please|could|may|can|like)\b/i,'再試著用 Could I get …, please?，把點單說得更客氣。'],
+      [/\b(small|medium|large|regular|tall|grande|venti)\b/i,'可以補上大小，例如 a medium 或 a large。'],
+      [/\b(here|go|away|in|out)\b/i,'再加上 for here 或 to go，讓店員知道要內用還是外帶。'],
+      [/\b(thanks|thank|please)\b/i,'結尾加上 thanks 或 please，再說一次。']
+    ],
+    day:[
+      [/\b(because|so|when|then|and)\b/i,'說完感受後，用 because 接一件具體的事。'],
+      [/\b(when|how|where|what|that|at|in|on)\b/i,'試著加上 when 或 where，讓朋友更容易想像當時的情景。'],
+      [/\bbecause\b/i,'用 I feel … because … 連起心情和原因。'],
+      [/\b(morning|afternoon|evening|night|after|before|at)\b/i,'可以補上 before work 或 after lunch，讓計畫更具體。']
+    ],
+    travel:[
+      [/\b(check|reservation|booking|room)\b/i,'用 check in 或 reservation 說明來意。'],
+      [/\bunder\b/i,'可以試試 It’s under …，接著說練習用的化名。'],
+      [/\bnights?\b/i,'試著在數字後加上 night 或 nights。'],
+      [/\b(what|when|where|how|can|could|is|do|are|no)\b/i,'可以用 What time …? 問問早餐或退房的時間。']
+    ]
+  }[scene.id]?.[index];
+  if(!words.length)return '';
+  if(cue&&!cue[0].test(text))return cue[1];
+  if(scene.id==='work'&&words.length<6)return '再加一個細節，說明你預計什麼時候完成，或需要哪種協助。';
+  if(scene.id==='food'&&!/\b(thank|thanks|please|could|would|may)\b/i.test(text))return '在句尾補上 please，或用 Could I have …? 提出請求。';
+  if(scene.id==='plans'&&index===0&&!/\b(about|let|could|should|want)\b/i.test(text))return '試試 How about 加上動名詞，把這個活動變成邀請。';
+  return '';
+}
+function drawPractice(){
+  const s=session;
+  if(!s)return;
+  stopSounds();
+  const line=s.items[s.index], isTalk=!!s.scene&&!s.drill;
+  const a=s.drill?s.drillAnswer:s.answers[s.index];
+  main.className='wrap narrow';
+  if(s.summary) return drawSummary();
+  const prompt=isTalk?line.q:s.drill?line.sample:line.en;
+  const translation=s.drill?'':line.zh;
+  const prev=s.entry||getEntries()[0];
+  const artIndex=SCENES.indexOf(s.scene);
+  const hidden=s.hidden&&!isTalk;
+  const canText=Voice.canTranscribe();
+  const canSpeak=Voice.canRecord()||canText&&prefs.transcribe;
+  const last=s.index===s.items.length-1;
+  const step=s.scene?'輪':'句';
+  const tip=isTalk&&coaching(s.scene,s.index,a?.text);
+  main.innerHTML=`
+    <div class="row">
+      ${back(s.from,'返回')}
+      <span class="meta">${s.index+1} / ${s.items.length} ${step}</span>
+    </div>
+    <div class="row sceneHeading">
+      <div><h1>${esc(s.label)}</h1>${isTalk?'<p>'+esc(s.scene.goal)+'</p>':s.drill?'<p>先照著範例說一遍，再回到原來的問題。</p>':''}</div>
+      ${isTalk?`<div class="thumb"><div class="art a${artIndex}"></div></div>`:''}
+    </div>
+    <div class="progress"><div style="width:${(s.index+1)/s.items.length*100}%"></div></div>
+    <section class="paper practice">
+      <div class="row"><span class="kicker">${icon(isTalk?'chat':'volume',19)}${isTalk?esc(s.scene.role):s.drill?'範例跟讀':line.original?'參考修正版':'聽完後，換你說說看'}</span>
+        ${hidden?'':favorite(prompt,translation)}</div>
+      <h2 class="target" lang="en">${hidden?'• • • • •':esc(prompt)}</h2>
+      <p>${esc(translation||(hidden?'先聽示範，再試著不看文字說一次。':s.drill?line.tip:''))}</p>
+      ${line.original&&!hidden?`<p class="fine">日記原句　${esc(line.original)}</p>`:''}
+      <div class="actions playback">${listen(prompt,isTalk?'聽問題':'聽示範')}
+        ${btn('slow','慢速','clock','secondary',prompt)}
+        ${isTalk?'':btn('hide',hidden?'看英文':'遮住英文','eye','plain')}
+      </div>
+      ${isTalk?`<details ${a?'open':''}><summary>${icon('bulb',18)}回答提示與示範</summary>
+        <p>${esc(line.hint)}</p>
+        ${s.scene.id==='day'&&prev&&s.index===0?`<p class="fine">試著用 ${esc(prev.date)} 的日記回答</p><p lang="en">${esc(linesForEntry(prev)[0]?.en||'')}</p>`:''}
+        <div class="row"><strong lang="en">${esc(line.sample)}</strong><div class="actions">${listen(line.sample,'','square')}${favorite(line.sample)}</div></div>
+        <p class="fine">${esc(line.tip)}</p>
+        ${btn('drill','跟讀範例','mic','secondary small')}
+      </details>`:''}
+      <div id="captureBox">
+        ${a?`<div class="result"><strong>${a.typed?'我的文字回答':a.url?'我的錄音':'語音辨識結果'}</strong>${hidden?'':soundResult(a)}
+          ${tip?`<p class="reason"><b>換個說法</b>　${esc(tip)}</p>`:''}
+          ${!hidden&&!isTalk&&a.text?compareSpeech(prompt,a.text):''}
+          ${!isTalk&&!a.text?'<p class="fine">先聽自己的錄音，再聽一次示範，留意哪個字念得最重。</p>':''}</div>`:''}
+        <div class="actions">
+          ${canSpeak?btn('record',a?'再錄一次':isTalk?'錄音回答':'開始錄音','mic','primary'):''}
+          ${isTalk?btn('type','打字回答','edit','plain'):''}
+          ${s.drill?btn('respond','回去自己回答','chat','secondary'):a?btn('next',last?'完成練習':'下一'+step,'check','secondary'):''}
+        </div>
+        <div id="error" role="status"></div>
+        ${canText?`<label class="choice"><input type="checkbox" id="voiceText" ${prefs.transcribe?'checked':''}> 語音轉文字${isTalk?'':'與逐字比對'}</label>
+          <p class="fine">開啟後瀏覽器可能會將語音送到辨識服務。錄音可回聽，離開練習即清除。</p>`
+          :`<p class="fine">${canSpeak?'這個瀏覽器只能錄音回放，無法轉成文字。':'此環境無法錄音，請用支援麥克風的瀏覽器開啟 HTTPS 網站。'}</p>`}
+        ${!canSpeak&&canText?'<p>這個瀏覽器只能使用語音轉文字。勾選後即可啟用麥克風。</p>':''}
+      </div>
+    </section>
+    ${s.drill?'':`<div class="row stepper">
+      ${s.index?btn('prev','上一'+step,'left','plain'):'<span></span>'}
+      ${!a?btn('skip',last?'結束練習':'先跳過這一'+step,'','plain'):''}
+    </div>`}`;
+  const voiceText=$('#voiceText');
+  if(voiceText)voiceText.onchange=()=>{
+    prefs.transcribe=voiceText.checked;
+    writeData(PREFS,prefs);
+    if(!Voice.canRecord())drawPractice();
+  };
+  $('audio')?.addEventListener('play',()=>{if(speech){speech=null;window.speechSynthesis?.cancel();speakingButton?.classList.remove('playing');speakingButton=null;}});
+}
+function beginRecording(){
+  if(capture||!session)return;
+  stopSounds();
+  const box=$('#captureBox');
+  const s=session;
+  const index=s.index;
+  box.innerHTML=`<div class="actions"><b id="timer" role="status">正在開啟麥克風…</b>${btn('cancel','取消','','secondary')}</div>`;
+  for (const b of document.querySelectorAll('header button, main button:not(#captureBox button)'))b.disabled=true;
+  function unlock(){for(const b of document.querySelectorAll('header button'))b.disabled=false;}
+  const control=capture=Voice.start({
+    lang:prefs.lang,transcribe:prefs.transcribe&&Voice.canTranscribe(),
+    onReady(){
+      if(control!==capture)return;
+      box.innerHTML=`<div class="actions">${btn('stop','停止錄音','stop','primary filled')}<strong id="timer">錄音中　0 / 60 秒</strong>${btn('cancel','取消','','plain')}</div>`;
+      const start=Date.now();
+      clock=setInterval(()=>{
+        const t=$('#timer');
+        if(t) t.textContent='錄音中　'+Math.min(60,Math.floor((Date.now()-start)/1000))+' / 60 秒';
+      },500);
+    },
+    onDone({blob,text,error,seconds}){
+      if(capture!==control || s!==session)return;
+      clearInterval(clock);
+      capture=null;
+      unlock();
+      const old=s.drill?s.drillAnswer:s.answers[index];
+      if(old?.url)URL.revokeObjectURL(old.url);
+      const answer={url:blob?URL.createObjectURL(blob):'',text,error,seconds};
+      if(s.drill)s.drillAnswer=answer;
+      else s.answers[index]=answer;
+      s.hidden=false;
+      recordPractice(s.kind,seconds);
+      drawPractice();
+      $('.result')?.scrollIntoView({block:'nearest'});
+    },
+    onError(msg){
+      if(capture!==control)return;
+      clearInterval(clock);
+      capture=null;
+      unlock();drawPractice();
+      $('#error').textContent=msg;
+      $('#error').scrollIntoView({block:'nearest'});
+    }
+  });
+  box.scrollIntoView({block:'nearest'});
+}
+function practiceAction(action,value){
+  const s=session;
+  if(!s)return;
+  if(action==='stop'){
+    clearInterval(clock);
+    $('#captureBox').innerHTML='<p role="status">正在整理錄音…</p>';
+    capture?.stop();
+  }
+  if(action==='cancel'){
+    cancelCapture();
+    drawPractice();
+  }
+  if(capture)return;
+  if(action==='drill'||action==='respond'){
+    if(s.drillAnswer?.url)URL.revokeObjectURL(s.drillAnswer.url);
+    s.drillAnswer=null;
+    s.drill=action==='drill';
+    s.hidden=false;
+    drawPractice();
+    window.scrollTo(0,0);
+  }
+  if(action==='record')beginRecording();
+  if(action==='hide'){s.hidden=!s.hidden;drawPractice();}
+  if(action==='type'){
+    stopSounds();
+    const previous=s.answers[s.index];
+    $('#captureBox').innerHTML=`<label>先打下你想說的英文<textarea id="typed" rows="3" maxlength="800" lang="en">${previous?.typed?esc(previous.text):''}</textarea></label>
+      <div class="actions">${btn('answer','確認回答','check','primary')}${btn('cancel','取消','','plain')}</div><p class="fine">打字可預演對話，不計入口說次數。</p>`;
+    $('#typed').focus();
+  }
+  if(action==='answer'){
+    const text=$('#typed').value.trim();
+    if(!/[a-z]/i.test(text))return showToast('請先用英文回答。');
+    const old=s.answers[s.index];
+    if(old?.url) URL.revokeObjectURL(old.url);
+    s.answers[s.index]={typed:true,text};
+    drawPractice();
+  }
+  if(['prev','next','skip','again'].includes(action)){
+    if(action==='again'){s.index=0;s.summary=false;}
+    else if(action==='prev')s.index=Math.max(0,s.index-1);
+    else if(s.index+1<s.items.length)s.index++;
+    else{
+      s.summary=true;
+      if(s.scene && s.items.every((_,i)=>s.answers[i]&&!s.answers[i].typed))recordPractice('scene',0,s.scene.id);
+    }
+    s.hidden=s.hideOnNext&&!s.answers[s.index];
+    drawPractice();
+    window.scrollTo(0,0);
+  }
+  if(action==='redo'){
+    s.index=Number(value);
+    s.summary=false;
+    s.hidden=false;
+    drawPractice();
+    window.scrollTo(0,0);
+  }
+}
+function drawSummary(){
+  const s=session;
+  const done=s.answers.filter(Boolean).length, recordings=s.answers.filter(a=>a&&!a.typed).length;
+  main.innerHTML=`${back(s.from,'返回')}
+    <h1>${esc(s.label)} · 練習回顧</h1>
+    <p class="sub">共 ${s.items.length} 題，開口 ${recordings} 題，打字 ${done-recordings} 題，跳過 ${s.items.length-done} 題。離開練習後，錄音與回答會清除。</p>
+    ${s.items.map((line,i)=>{
+      const a=s.answers[i],prompt=line.en||line.q;
+      return `<article class="paper"><div class="row"><h3 lang="en">${esc(prompt)}</h3>${listen(prompt,'','square')}</div>
+        ${a?soundResult(a):'<p>這一題還沒練習。</p>'}
+        ${line.sample?`<p class="fine">參考回答</p><div class="row"><span lang="en">${esc(line.sample)}</span>${favorite(line.sample)}</div>`:''}
+        ${btn('redo','回到這題','retry','plain',i)}</article>`;
+    }).join('')}
+    <div class="actions">${btn('again','從頭複習','retry','secondary')}<a class="primary" href="#${s.scene?'scenes':'talk/day'}">${s.scene?'其他情境':'和朋友聊今天'}</a></div>`;
+  document.querySelectorAll('audio').forEach(audio=>audio.onplay=()=>{
+    document.querySelectorAll('audio').forEach(a=>{if(a!==audio)a.pause();});
+    if(speech){speech=null;window.speechSynthesis.cancel();speakingButton?.classList.remove('playing');speakingButton=null;}
+  });
+}

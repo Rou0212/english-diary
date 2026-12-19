@@ -55,7 +55,7 @@ node server.js
 3. Build command：可留空（沒有依賴套件）；Start command：`node server.js`
 4. 在該平台的「Environment Variables」設定 `ANTHROPIC_API_KEY`
 5. 部署完成後會拿到一個網址，例如 `https://your-app.onrender.com`
-6. 把這個網址填入前端 `index.html` 裡的 `API_BASE_URL`（見下方「前端設定」）
+6. 把這個網址填入前端 `grammar.js` 的 `endpoint` 並加上 `/api/check-grammar`（見下方「前端設定」）
 
 ### 選項二：自己的主機 / VPS
 
@@ -67,17 +67,13 @@ node server.js
 
 ## 前端設定
 
-打開 `index.html`，找到最上面 script 區塊的設定：
+前端在 `grammar.js` 中設定完整的 `endpoint`，例如 `https://your-app.onrender.com/api/check-grammar`。如果更換後端，請一併更新 `ui.js` 中的服務說明。
 
-```js
-const API_BASE_URL = ''; // TODO: 部署後端後，填入你的後端網址，例如 'https://your-app.onrender.com'
-```
-
-填入你部署好的後端網址後，前端的「檢查英文」按鈕就會改成呼叫真正的 AI 文法校正 API。如果 `API_BASE_URL` 是空的，或後端連不上，網站會自動退回使用內建的範例批改資料（並在畫面上提示這是示範模式），確保網站在還沒接上後端時依然可以操作。
+預設只做本機檢查，且只涵蓋部分句型。在「練習設定」開啟「AI 文法檢查」並儲存後，按「檢查英文」才會送出標題、心情和內文。若內容超過 4,000 字、後端超時或回覆無法對應到原句，介面會說明原因並改用本機規則。
 
 ## 安全性注意事項
 
-- `.env` 已被 `.gitignore` 排除，請勿把金鑰 commit 進版本控制
+- 請將 `.env` 放在非公開目錄，勿提交金鑰，也不要在靜態網站目錄存放任何機密
 - 上線後建議把 `ALLOWED_ORIGIN` 設成你自己的網站網域，避免其他網站盜用你的 API 額度
 - 內建有簡易的每 IP 每小時流量限制（`RATE_LIMIT_MAX`），可依需求調整
 - 之後要加上發音評測 API，也建議用同樣的模式：在這支後端新增 `/api/pronunciation-check` 端點，金鑰一樣只放在伺服器端
