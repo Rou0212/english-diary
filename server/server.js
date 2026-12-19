@@ -34,7 +34,10 @@ loadEnvFile(path.join(__dirname, '.env'));
 
 const PORT = Number(process.env.PORT || 3000);
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
-const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5-20250929';
+const configuredModel = process.env.ANTHROPIC_MODEL?.trim();
+// Older Render environments can explicitly pin the discontinued identifier.
+const ANTHROPIC_MODEL = !configuredModel || /^claude-sonnet-4-5(?:-20250929)?$/.test(configuredModel)
+  ? 'claude-sonnet-4-6' : configuredModel;
 const allowedOrigins = new Set((process.env.ALLOWED_ORIGIN || '')
   .split(',').map(value => value.trim().replace(/\/$/, ''))
   .filter(value => /^https?:\/\/[^/*]+$/.test(value)));
@@ -185,7 +188,14 @@ async function callTool(submitTool, systemPrompt, userMessage, maxTokens, signal
     })
   });
 
-  if (!response.ok) throw Error('upstream_failure');
+  if (!response.ok) {
+    let reason = ({401:'auth', 402:'billing', 403:'permission', 404:'model', 429:'busy', 529:'busy'})[response.status];
+    if (response.status === 400) {
+      const detail = await response.json().catch(() => null);
+      reason = /credit balance|insufficient credits|billing/i.test(detail?.error?.message || '') ? 'billing' : 'request';
+    }
+    throw Object.assign(Error('upstream_failure'), {reason:reason || 'provider'});
+  }
   const data = await response.json();
   const toolUse = data.content?.find(block => block.type === 'tool_use' && block.name === submitTool.name);
   if (!toolUse?.input || data.stop_reason === 'max_tokens') throw Error('invalid_tool_result');
@@ -334,10 +344,12 @@ async function handleAI(req, res, conversation) {
     const run = conversation ? callConversation : callClaudeGrammarCheck;
     const result = await run(input, controller.signal);
     if (!res.destroyed) sendJson(res, 200, result);
-  } catch {
+  } catch (err) {
     // Never log provider error bodies, API keys, or private text.
+    const reason = controller.signal.aborted ? 'timeout' : err?.reason ||
+      (/^(invalid_|unmatched_)/.test(err?.message) ? 'format' : 'unavailable');
     if (!res.destroyed) sendJson(res, controller.signal.aborted ? 504 : 502,
-      {error: 'upstream_error', message: 'AI 服務暫時無法回覆，請稍後再試。'});
+      {error: 'upstream_error', reason, message: 'AI 服務暫時無法回覆，請稍後再試。'});
   } finally {
     clearTimeout(timer);
     res.off('close', abort);

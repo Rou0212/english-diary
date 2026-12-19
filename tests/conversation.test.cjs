@@ -80,6 +80,26 @@ test('health advertises chat independently of configuration and cannot consume t
   assert.equal(calls.length,0);
 });
 
+test('retired Sonnet identifiers migrate but other configured models are preserved',async t=>{
+  for (const model of ['', 'claude-sonnet-4-5-20250929', 'claude-sonnet-4-5', 'custom-model']) {
+    const {pending,calls,request}=await fixture(t,{ANTHROPIC_MODEL:model});
+    pending.push(question);
+    assert.equal((await request(free)).status,200);
+    assert.equal(calls[0].model,model==='custom-model'?model:'claude-sonnet-4-6');
+  }
+});
+
+test('only safe error categories cross the API boundary',async t=>{
+  const {pending,request}=await fixture(t);
+  for (const [status,reason] of [[400,'billing'],[401,'auth'],[402,'billing'],[403,'permission'],[404,'model'],[429,'busy'],[529,'busy'],[500,'provider']]) {
+    pending.push(()=>({ok:false,status,json:async()=>({error:{message:'credit balance private account details'}})}));
+    const response=await request(free);
+    assert.equal(response.status,502);
+    assert.equal(response.body.reason,reason);
+    assert.doesNotMatch(JSON.stringify(response.body),/private account details|mock-only/);
+  }
+});
+
 test('preflight and POST enforce exact origins even with legacy wildcard',async t=>{
   const {calls,request}=await fixture(t,{ALLOWED_ORIGIN:'*'});
   const options=await request(undefined,{method:'OPTIONS'});
